@@ -1,0 +1,51 @@
+from datetime import datetime
+from typing import Optional
+from sqlmodel import SQLModel, Field
+
+class UserData(SQLModel, table=True):
+    __tablename__ = "user_data"
+
+    user_id: Optional[int] = Field(default=None, primary_key=True)
+    user_name: str
+    hashPassword: str
+    email: str = Field(unique=True)
+    first_name: str
+    last_name: Optional[str] = Field(default=None)
+    status: str = Field(default="active")
+    create_at: Optional[datetime] = Field(default=None)
+    updated_at: Optional[datetime] = Field(default=None)
+    deleted_at: Optional[datetime] = Field(default=None)
+    last_login_at: Optional[datetime] = Field(default=None)
+
+class PaletteStorage(SQLModel, table=True):
+    __tablename__ = "palette_storage"
+
+    palette_id: Optional[int] = Field(default=None, primary_key=True)
+    palette_name: str
+    description: Optional[str] = Field(default=None)
+    color1: str
+    color2: str
+    color3: str
+    color4: str
+    color5: str
+    combo_hash: Optional[str] = Field(default=None)
+
+class Tag(SQLModel, table=True):
+    __tablename__ = "tags"
+
+    tag_id: Optional[int] = Field(default=None, primary_key=True)
+    tag_name: str
+
+class PaletteLink(SQLModel, table=True):
+    __tablename__ = "palette_link"
+
+    map_id: Optional[int] = Field(default=None, primary_key=True)
+    palette_id: int = Field(foreign_key="palette_storage.palette_id")
+    tag_id: int = Field(foreign_key="tags.tag_id")
+
+class UserPaletteLink(SQLModel, table=True):
+    __tablename__ = "user_palette_link"
+
+    saved_at: Optional[datetime] = Field(default=None)
+    user_id: int = Field(primary_key=True, foreign_key="user_data.user_id")
+    palette_id: int = Field(primary_key=True, foreign_key="palette_storage.palette_id")
