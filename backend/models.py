@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from sqlmodel import SQLModel, Field
 
@@ -7,12 +7,12 @@ class UserData(SQLModel, table=True):
 
     user_id: Optional[int] = Field(default=None, primary_key=True)
     user_name: str
-    hashPassword: str
+    hash_password: str
     email: str = Field(unique=True)
     first_name: str
     last_name: Optional[str] = Field(default=None)
     status: str = Field(default="active")
-    create_at: Optional[datetime] = Field(default=None)
+    created_at: Optional[datetime] = Field(default=None)
     updated_at: Optional[datetime] = Field(default=None)
     deleted_at: Optional[datetime] = Field(default=None)
     last_login_at: Optional[datetime] = Field(default=None)
@@ -59,4 +59,4 @@ class OTPVerification(SQLModel, table=True):
     otp_code: str
     expires_at: datetime
     is_used: bool = Field(default=False)
-    created_at: Optional[datetime] = Field(default_factory=datetime.now)
+    created_at: Optional[datetime] = Field(default_factory=lambda :datetime.now(timezone.utc))
