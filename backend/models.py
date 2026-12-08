@@ -16,6 +16,7 @@ class UserData(SQLModel, table=True):
     updated_at: Optional[datetime] = Field(default=None)
     deleted_at: Optional[datetime] = Field(default=None)
     last_login_at: Optional[datetime] = Field(default=None)
+    is_verified: bool = Field(default=False)
 
 class PaletteStorage(SQLModel, table=True):
     __tablename__ = "palette_storage"
@@ -49,3 +50,13 @@ class UserPaletteLink(SQLModel, table=True):
     saved_at: Optional[datetime] = Field(default=None)
     user_id: int = Field(primary_key=True, foreign_key="user_data.user_id")
     palette_id: int = Field(primary_key=True, foreign_key="palette_storage.palette_id")
+
+class OTPVerification(SQLModel, table=True):
+    __tablename__ = "otp_verification"
+
+    otp_id: Optional[int] = Field(default=None, primary_key=True)
+    email: str
+    otp_code: str
+    expires_at: datetime
+    is_used: bool = Field(default=False)
+    created_at: Optional[datetime] = Field(default_factory=datetime.now)
