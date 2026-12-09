@@ -152,3 +152,70 @@ def login(
         "user_name": user.user_name,
         email: user.email
     }
+
+@router.post("/logout/request-otp")
+def request_logout_otp(
+        email: str,
+        session: Session = Depends(get_session())
+):
+    user = session.exec(select(UserData).where(UserData.email == email)).first()
+
+    if not user:
+        raise HTTPException(status_code=400, detail="User not found")
+    if not user.is_verified:
+        raise HTTPException(status_code=400, detail="Please verify the account first")
+
+    old = session.exec(
+        select(OTPVerification)
+        .where(OTPVerification.email == email)
+        .where(OTPVerification.is_used == False)
+    ).all()
+    for o in old:
+        o.is_used = True;
+        session.add(o)
+
+    otp_code = make_otp()
+    otp = OTPVerification(
+        email=email,
+        otp_code=otp_code,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5)
+    )
+    session.add(otp)
+    session.commit()
+
+    # temporary print
+    print(f"Logout OTP for {email} is {otp_code}")
+    return {"Message": "OTP sent to email, please verify", "otp for testing": otp_code}
+
+@router.post("/logout/confirm")
+def confirm_logout(
+        email: str,
+        otp_code: str,
+        session: Session = Depends(get_session())
+):
+    otp = session.exec(
+        select(OTPVerification)
+        .where(OTPVerification.email == email)
+        .where(OTPVerification.is_used == False)
+        .order_by(OTPVerification.otp_code.desc())
+    ).first()
+
+    if not otp:
+        raise HTTPException(status_code=400, detail="No OTP found, please enter an OTP")
+    if otp.otp_code != otp:
+        raise HTTPException(status_code=400, detail="Wrong OTP")
+    if datetime.now(timezone.utc) > otp.expires_at:
+        raise HTTPException(status_code=400, detail="OTP expired, please request another otp")
+
+    otp.is_used = True
+    session.add(otp)
+
+    user = session.exec(select(UserData).where(UserData.email == email)).first()
+
+    if user:
+        user.updated_at = datetime.now(timezone.utc)
+        session.add(user)
+
+    session.commit()
+
+    return {"message": "Logged out sucessfully"}
