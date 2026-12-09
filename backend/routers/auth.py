@@ -18,7 +18,7 @@ def make_otp():
 # register/ signup
 @router.post("/reister")
 def register(user_name: str, email: str, password: str, first_name: str, last_name: str,
-             session: Session = Depends(get_session)):
+             session: Session = Depends(get_session())):
     # if email already exists
     existing = session.exec(select(UserData).where(UserData.email == email)).first()
     if existing:
@@ -67,7 +67,7 @@ def register(user_name: str, email: str, password: str, first_name: str, last_na
 def verify_otp(
         email:str,
         otp_code: str,
-        session: Session = Depends(get_session)
+        session: Session = Depends(get_session())
 ):
     otp = session.exec(select(OTPVerification)
                        .where(OTPVerification.email == email)
@@ -97,7 +97,7 @@ def verify_otp(
 
 # resent OTP
 @router.post("/resend-otp")
-def resend_otp(email: str, session: Session = Depends(get_session)):
+def resend_otp(email: str, session: Session = Depends(get_session())):
     user = session.exec(select(UserData).where(UserData.email == email)).first()
 
     if not user:
@@ -133,7 +133,7 @@ def resend_otp(email: str, session: Session = Depends(get_session)):
 def login(
         email:str,
         password:str,
-        session: Session = Depends(get_session)
+        session: Session = Depends(get_session())
 ):
     user = session.exec(select(UserData).where(UserData.email == email)).first()
 
@@ -218,4 +218,68 @@ def confirm_logout(
 
     session.commit()
 
-    return {"message": "Logged out sucessfully"}
+    return {"message": "Logged out successfully"}
+
+# user wants a break, data stays, here as well 2-step verification
+@router.post("/deactive/request-otp")
+def request_deactive(
+        email:str,
+        session: Session = Depends(get_session())
+):
+    user = session.exec(select(UserData).where(UserData.email) == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.status == "deleted":
+        raise HTTPException(status_code=400, detail="User is already deleted")
+
+    old = session.exec(select(OTPVerification).where(OTPVerification.email == email).where(OTPVerification.is_used == False)).all()
+    for o in old:
+        o.is_used = True
+        session.add(o)
+
+    otp_code = make_otp()
+    otp = OTPVerification(
+        email=email,
+        otp_code=otp_code,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        is_used=False
+    )
+
+    session.add(otp)
+    session.commit()
+
+    print(f"Deactive OTP for {email} is {otp_code}")
+    return {"message": "OTP sent to confirm deactivation", "otp_for_testing": otp_code}
+
+@router.post("/deactivate/confirm")
+def confirm_deactivate(
+        email:str,
+        otp_code: str,
+        session: Session = Depends(get_session())
+):
+    otp = session.exec(
+        select(OTPVerification)
+        .where(OTPVerification.email == email)
+        .where(OTPVerification.is_used == False)
+        .order_by(OTPVerification.otp_id.desc())
+    ).first()
+
+    if not otp:
+        raise HTTPException(status_code=400, detail="No OTP found, please enter OTP")
+    if otp.otp_code != otp_code:
+        raise HTTPException(status_code=400, detail="Wrong OTP, enter the correct OTP")
+    if datetime.now(timezone.utc) > otp.expires_at:
+        raise HTTPException(status_code=400, detail="OTP expired, request for a new OTP")
+
+    otp.is_used = True
+    session.add(otp)
+
+    user = session.exec(
+        select(UserData)
+        .where(UserData.email == email)
+    ).first()
+    user.status = "deactivated"
+    session.add(user)
+    session.commit()
+
+    return {"message": "Account Deactivated"}
