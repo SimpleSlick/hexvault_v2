@@ -12,8 +12,8 @@ class UserData(SQLModel, table=True):
     first_name: str
     last_name: Optional[str] = Field(default=None)
     status: str = Field(default="active")
-    created_at: Optional[datetime] = Field(default=None)
-    updated_at: Optional[datetime] = Field(default=None)
+    created_at: Optional[datetime] = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: Optional[datetime] = Field(default_factory=lambda: datetime.now(timezone.utc))
     deleted_at: Optional[datetime] = Field(default=None)
     last_login_at: Optional[datetime] = Field(default=None)
     is_verified: bool = Field(default=False)
