@@ -283,3 +283,79 @@ def confirm_deactivate(
     session.commit()
 
     return {"message": "Account Deactivated"}
+
+@router.post("/delete/request-otp")
+def request_delete_otp(
+        email: str,
+        session: Session = Depends(get_session())
+):
+    user = session.exec(
+        select(UserData)
+        .where(UserData.email == email)
+    ).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.status == "deleted":
+        raise HTTPException(status_code=400, detail="Account already deleted")
+
+    old = session.exec(
+        select(OTPVerification)
+        .where(OTPVerification.email == email)
+        .where(OTPVerification.is_used == False)
+    ).all()
+
+    for o in old:
+        o.is_used = True
+        session.add(o)
+
+    otp_code = make_otp()
+    Otp = OTPVerification(
+        email=email,
+        otp_code=otp_code,
+        expires_at=datetime.now() + timedelta(minutes=5),
+        is_used=False
+    )
+
+    session.add(Otp)
+    session.commit()
+
+    print(f"Delete OTP for {email} is {otp_code}")
+    # jsut for dummy testing
+    return {"message": "OTP sent to email", "otp_message": otp_code}
+
+@router.post("/delete/confirm")
+def confirm_delete(
+        email: str,
+        otp_code: str,
+        session: Session = Depends(get_session())
+):
+    otp = session.exec(
+        select(OTPVerification)
+        .where(OTPVerification.email == email)
+        .where(OTPVerification.is_used == False)
+        .order_by(OTPVerification.otp_id.desc())
+    ).first()
+
+    if not otp:
+        raise HTTPException(status_code=400, detail="NO OTP found, please enter an OTP")
+    if otp.otp_code != otp_code:
+        raise HTTPException(status_code=400, detail="Wrong OTP! Enter a correct one")
+    if datetime.now(timezone.utc) > otp.expires_at:
+        raise HTTPException(status_code=400, detail="OTP expired, Please request a new OTP")
+
+    otp.is_used = True
+    session.add(otp)
+
+    user = session.exec(
+        select(UserData)
+        .where(UserData.email == email)
+    ).first()
+    user.status = "deleted"
+    user.deleted_at = datetime.now(timezone.utc)
+    user.updated_at = datetime.now(timezone.utc)
+
+    session.add(user)
+    session.commit()
+
+    return{"message": "The Account has been deleted successfully"}
