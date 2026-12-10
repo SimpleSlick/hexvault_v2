@@ -16,9 +16,9 @@ def make_otp():
     return f"{random.randint(0, 999999):06d}"
 
 # register/ signup
-@router.post("/reister")
+@router.post("/register")
 def register(user_name: str, email: str, password: str, first_name: str, last_name: str,
-             session: Session = Depends(get_session())):
+             session: Session = Depends(get_session)):
     # if email already exists
     existing = session.exec(select(UserData).where(UserData.email == email)).first()
     if existing:
@@ -67,7 +67,7 @@ def register(user_name: str, email: str, password: str, first_name: str, last_na
 def verify_otp(
         email:str,
         otp_code: str,
-        session: Session = Depends(get_session())
+        session: Session = Depends(get_session)
 ):
     otp = session.exec(select(OTPVerification)
                        .where(OTPVerification.email == email)
@@ -97,7 +97,7 @@ def verify_otp(
 
 # resent OTP
 @router.post("/resend-otp")
-def resend_otp(email: str, session: Session = Depends(get_session())):
+def resend_otp(email: str, session: Session = Depends(get_session)):
     user = session.exec(select(UserData).where(UserData.email == email)).first()
 
     if not user:
@@ -131,32 +131,91 @@ def resend_otp(email: str, session: Session = Depends(get_session())):
 # login
 @router.post("/login")
 def login(
-        email:str,
-        password:str,
-        session: Session = Depends(get_session())
+        email: str,
+        password: str,
+        session: Session = Depends(get_session)
 ):
-    user = session.exec(select(UserData).where(UserData.email == email)).first()
+    user = session.exec(
+        select(UserData)
+        .where(UserData.email == email)
+    ).first()
 
     if not user:
-        raise HTTPException(status_code=400, detail="User not found")
-
+        raise HTTPException(status_code=404, detail="User Not Found")
     if not user.is_verified:
         raise HTTPException(status_code=400, detail="Please verify OTP first")
+    if user.status == "deleted":
+        raise HTTPException(status_code=400, detail="Account deleted")
+    if user.status == "deactivated":
+        raise HTTPException(status_code=400, detail="Account deactivated")
 
     if not pwd_context.verify(password, user.hash_password):
         raise HTTPException(status_code=400, detail="Wrong password")
 
-    return{
-        "message": "Login Successful",
-        "user_id": user.user_id,
-        "user_name": user.user_name,
-        email: user.email
+    old = session.exec(
+        select(OTPVerification)
+        .where(OTPVerification.email == email)
+        .where(OTPVerification.is_used == False)
+    ).all()
+
+    for o in old:
+        o.is_used = True
+        session.add(o)
+
+    otp_code = make_otp()
+    otp = OTPVerification(
+        email=email,
+        otp_code=otp_code,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        is_used=False
+    )
+
+    session.add(otp)
+    session.commit()
+
+    print(f"Login OTP for {email} is {otp_code}")
+    return {"message": "Password correct, OTP sent. Please verify OTP to login", "otp_for_testing": otp_code}
+
+@router.post("/login/verify-otp")
+def verify_login_otp(
+        email: str,
+        otp_code: str,
+        session: Session = Depends(get_session)
+):
+    otp = session.exec(
+        select(OTPVerification)
+        .where(OTPVerification.email == email)
+        .where(OTPVerification.is_used == False)
+        .order_by(OTPVerification.otp_id.desc())
+    ).first()
+
+    if not otp:
+        raise HTTPException(status_code=400, detail="No OTP found, please login again")
+    if otp.otp_code != otp_code:
+        raise HTTPException(status_code=400, detail="Wrong OTP")
+    if datetime.now(timezone.utc) > otp.expires_at:
+        raise HTTPException(status_code=400, detail="OTP expired, please login again")
+
+    otp.is_used = True
+    session.add(otp)
+
+    user = session.exec(
+        select(UserData)
+        .where(UserData.email == email)
+    ).first()
+    user.last_login_at = datetime.now(timezone.utc)
+    user.updated_at = datetime.now(timezone.utc)
+    session.add(user)
+    session.commit()
+
+    return {
+        "message": f"Login Successful for {user.user_name}"
     }
 
 @router.post("/logout/request-otp")
 def request_logout_otp(
         email: str,
-        session: Session = Depends(get_session())
+        session: Session = Depends(get_session)
 ):
     user = session.exec(select(UserData).where(UserData.email == email)).first()
 
@@ -191,7 +250,7 @@ def request_logout_otp(
 def confirm_logout(
         email: str,
         otp_code: str,
-        session: Session = Depends(get_session())
+        session: Session = Depends(get_session)
 ):
     otp = session.exec(
         select(OTPVerification)
@@ -224,7 +283,7 @@ def confirm_logout(
 @router.post("/deactive/request-otp")
 def request_deactive(
         email:str,
-        session: Session = Depends(get_session())
+        session: Session = Depends(get_session)
 ):
     user = session.exec(select(UserData).where(UserData.email) == email).first()
     if not user:
@@ -255,7 +314,7 @@ def request_deactive(
 def confirm_deactivate(
         email:str,
         otp_code: str,
-        session: Session = Depends(get_session())
+        session: Session = Depends(get_session)
 ):
     otp = session.exec(
         select(OTPVerification)
@@ -287,7 +346,7 @@ def confirm_deactivate(
 @router.post("/delete/request-otp")
 def request_delete_otp(
         email: str,
-        session: Session = Depends(get_session())
+        session: Session = Depends(get_session)
 ):
     user = session.exec(
         select(UserData)
@@ -313,7 +372,7 @@ def request_delete_otp(
     Otp = OTPVerification(
         email=email,
         otp_code=otp_code,
-        expires_at=datetime.now() + timedelta(minutes=5),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
         is_used=False
     )
 
@@ -328,7 +387,7 @@ def request_delete_otp(
 def confirm_delete(
         email: str,
         otp_code: str,
-        session: Session = Depends(get_session())
+        session: Session = Depends(get_session)
 ):
     otp = session.exec(
         select(OTPVerification)
