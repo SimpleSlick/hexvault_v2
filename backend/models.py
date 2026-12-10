@@ -55,7 +55,7 @@ class OTPVerification(SQLModel, table=True):
     __tablename__ = "otp_verification"
 
     otp_id: Optional[int] = Field(default=None, primary_key=True)
-    email: str
+    email: str = Field(foreign_key="user_data.email")
     otp_code: str
     expires_at: datetime
     is_used: bool = Field(default=False)

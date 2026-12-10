@@ -237,7 +237,8 @@ def request_logout_otp(
     otp = OTPVerification(
         email=email,
         otp_code=otp_code,
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5)
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        is_used=False
     )
     session.add(otp)
     session.commit()
@@ -256,12 +257,12 @@ def confirm_logout(
         select(OTPVerification)
         .where(OTPVerification.email == email)
         .where(OTPVerification.is_used == False)
-        .order_by(OTPVerification.otp_code.desc())
+        .order_by(OTPVerification.otp_id.desc())
     ).first()
 
     if not otp:
         raise HTTPException(status_code=400, detail="No OTP found, please enter an OTP")
-    if otp.otp_code != otp:
+    if otp.otp_code != otp_code:
         raise HTTPException(status_code=400, detail="Wrong OTP")
     if datetime.now(timezone.utc) > otp.expires_at:
         raise HTTPException(status_code=400, detail="OTP expired, please request another otp")
@@ -285,7 +286,7 @@ def request_deactive(
         email:str,
         session: Session = Depends(get_session)
 ):
-    user = session.exec(select(UserData).where(UserData.email) == email).first()
+    user = session.exec(select(UserData).where(UserData.email == email)).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if user.status == "deleted":
