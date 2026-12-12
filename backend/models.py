@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, List
 from sqlmodel import SQLModel, Field
 from sqlalchemy import Column, table
 from sqlalchemy.dialects.postgresql import JSONB
@@ -80,7 +80,32 @@ class Subscription(SQLModel, table=True):
     user_id: int = Field(foreign_key="user_data.user_id")
     plan_id: int = Field(foreign_key="subs_plans.plan_id")
     status: str = Field(default='active')
-    starts_at: datetime = Field(default_factory=datetime.now(timezone.utc))
+    starts_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     # lifetime has no end
     ends_at: Optional[datetime] = Field(default=None)
-    created_at: datetime = Field(default_factory=datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Collection(SQLModel, table=True):
+    __tablename__ = "collections"
+
+    collection_id: int = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user_data.user_id")
+    name: str
+    description: Optional[str] = Field(default=None)
+    color: List[str] = Field(default=[], sa_column=Column(JSONB))
+    tags: Optional[List[str]] = Field(default=[], sa_column=Column(JSONB))
+    created_at: Optional[datetime] = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: Optional[datetime] = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class CollectionLink(SQLModel, table=True):
+    __tablename__ = "collection_link"
+
+    collection_id: int = Field(primary_key=True, foreign_key="collections.collection_id")
+    palette_id: int = Field(primary_key=True, foreign_key="palette_storage.palette_id")
+
+class Settings(SQLModel, table=True):
+    __tablename__ = "settings"
+
+    user_id: int = Field(primary_key=True, foreign_key="user_data.user_id")
+    preferences: dict = Field(default={}, sa_column=Column(JSONB))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
