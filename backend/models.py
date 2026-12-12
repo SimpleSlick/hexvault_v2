@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 from typing import Optional
 from sqlmodel import SQLModel, Field
+from sqlalchemy import Column, table
+from sqlalchemy.dialects.postgresql import JSONB
 
 class UserData(SQLModel, table=True):
     __tablename__ = "user_data"
@@ -60,3 +62,25 @@ class OTPVerification(SQLModel, table=True):
     expires_at: datetime
     is_used: bool = Field(default=False)
     created_at: Optional[datetime] = Field(default_factory=lambda :datetime.now(timezone.utc))
+
+class SubsPlan(SQLModel, table=True):
+    __tablename__ = "subs_plans"
+
+    plan_id: Optional[int] = Field(default=None, primary_key=True)
+    plan_name: str
+    max_collection: int
+    max_palette_per_collection: int
+    max_user_palettes: int
+    price_inr: int = Field(Default=0)
+
+class Subscription(SQLModel, table=True):
+    __tablename__ = "subscriptions"
+
+    subscription_id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user_data.user_id")
+    plan_id: int = Field(foreign_key="subs_plans.plan_id")
+    status: str = Field(default='active')
+    starts_at: datetime = Field(default_factory=datetime.now(timezone.utc))
+    # lifetime has no end
+    ends_at: Optional[datetime] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.now(timezone.utc))
