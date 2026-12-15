@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import SideBar from "./components/SideBar";
 
 import type { NavId } from "./data/mock";
-import HomePage from "./components/Homepage";
+import HomePage from "./pages/Homepage";
 
 export default function App(){
   const [collapsed, setCollapsed] = useState(false);
