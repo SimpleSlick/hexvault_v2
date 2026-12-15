@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import SideBar from "./components/SideBar";
 
 import type { NavId } from "./data/mock";
+import HomePage from "./components/Homepage";
 
 export default function App(){
   const [collapsed, setCollapsed] = useState(false);
@@ -27,6 +28,16 @@ export default function App(){
         onToggle={() => setCollapsed((v) => !v)}
         onNavigate={setActive}
       />
+
+      <main className="flex-1 overflow-y-auto">
+        {active === "home" ? (
+          <HomePage />
+        ) : (
+          <div className="flex h-full items-center justify-center text-white/40">
+            {active} page - coming soon
+          </div>
+        )}
+      </main>
     </div>
   )
 }
