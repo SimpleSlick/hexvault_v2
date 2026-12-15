@@ -36,13 +36,14 @@ export default function HomePage() {
     setShowModal(false);
   };
 
-  return (
-    <div className="min-h-screen bg-[#161616] px-6 py-6 text-white">
+    return (
+    <div className="min-h-screen bg-[#141417] px-6 py-6 text-white">
       {/* TOP STRIP */}
       <div className="flex gap-3 overflow-x-auto pb-2">
         <button
           onClick={() => setShowModal(true)}
-          className="flex h- w- shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/20 bg-[#1e1e1e] text-2xl text-white/40 hover:border-white/40"
+           style={{ height: 162, width: 64 }} 
+          className="flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/25 bg-[#222228] text-2xl text-white/50 hover:border-violet-400/70 hover:text-white"
         >
           +
         </button>
@@ -80,12 +81,13 @@ export default function HomePage() {
           />
         ))}
 
-        <button
-          onClick={() => updateActiveColors([...active.color, "#808080"])}
-          className="flex h- items-center justify-center rounded-xl border-2 border-dashed border-black/20 bg-[#e8e8e8] text-sm text-black/60"
-        >
-          + Add Color
-        </button>
+<button
+  onClick={() => updateActiveColors([...active.color, "#808080"])}
+  style={{ height: 180 }} // same as ColorCard
+  className="flex items-center justify-center rounded-xl border-2 border-dashed border-white/30 bg-[#ececec] text-sm font-medium text-black/60 hover:border-violet-400/70 hover:bg-white hover:text-black"
+>
+    + Add Color
+</button>
       </div>
 
       <p className="fixed bottom-4 left-6 text-xs text-white/30">
