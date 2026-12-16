@@ -1,7 +1,15 @@
-import { useState } from "react";
-import { toHex, placeHolder, type colorType } from "../utils/color";
+import { useEffect, useRef, useState } from "react";
+import type { EditField } from "./PaletteContextMenu";
 
 export type NewPalette = {
+  name: string;
+  description: string;
+  color: string[];
+  tags: string[];
+  source: string;
+};
+
+type EditingPalette = {
   name: string;
   description: string;
   color: string[];
@@ -12,155 +20,178 @@ export type NewPalette = {
 type Props = {
   onClose: () => void;
   onSave: (p: NewPalette) => void;
+  palette?: EditingPalette | null;
+  initialFocus?: EditField;
 };
 
-export default function AddPaletteModal({ onClose, onSave }: Props) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [type, setType] = useState<colorType>("hex");
-  const [rows, setRows] = useState<string[]>(["", "", ""]);
-  const [tagText, setTagText] = useState("");
-  const [source, setSource] = useState("");
+export default function AddPaletteModal({
+  onClose,
+  onSave,
+  palette,
+  initialFocus = "name",
+}: Props) {
+  const isEditing = !!palette;
 
-  const hexes = rows.map((r) => toHex(type, r));
-  const allValid = name.trim() !== "" && hexes.every((h) => h !== null);
+  const [name, setName] = useState(palette?.name ?? "");
+  const [description, setDescription] = useState(palette?.description ?? "");
+  const [tagsText, setTagsText] = useState(palette?.tags.join(", ") ?? "");
+  const [source, setSource] = useState(palette?.source ?? "");
+  const [colors, setColors] = useState<string[]>(
+    palette?.color.length ? [...palette.color] : ["#12121A"]
+  );
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const descRef = useRef<HTMLTextAreaElement>(null);
+  const tagsRef = useRef<HTMLInputElement>(null);
+  const sourceRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const map = {
+      name: nameRef,
+      description: descRef,
+      tags: tagsRef,
+      source: sourceRef,
+    };
+    const el = map[initialFocus]?.current;
+    el?.focus();
+    // @ts-ignore
+    el?.select?.();
+  }, [initialFocus]);
+
+  const updateColor = (i: number, v: string) => {
+    setColors((prev) => prev.map((c, j) => (j === i ? v : c)));
+  };
+  const addColor = () => setColors((prev) => [...prev, "#808080"]);
+  const removeColor = (i: number) =>
+    setColors((prev) => prev.filter((_, j) => j !== i));
 
   const handleSave = () => {
-    if (!allValid) return;
     onSave({
-      name: name.trim(),
+      name: name.trim() || "Untitled",
       description: description.trim(),
-      color: hexes as string[],
-      tags: tagText
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      color: colors.map((c) => c.trim()).filter(Boolean),
+      tags: tagsText.split(",").map((t) => t.trim()).filter(Boolean),
       source: source.trim(),
     });
   };
 
+  const inputCls =
+    "w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-md transition focus:border-white/35 focus:bg-white/[0.10]";
+
   return (
+    // FIX 1: ONLY ONE overlay
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={onClose}
+      style={{
+        background: "rgba(0,0,0,0.28)",
+        backdropFilter: "blur(14px) saturate(140%)",
+        WebkitBackdropFilter: "blur(14px) saturate(140%)",
+      }}
     >
+      {/* FIX 1: CARD is back - dark-grey glass */}
       <div
-        className="w-full max-w-[520px] rounded-xl bg-[#1c1c1c] p-6 text-white"
+        className="max-h- w-full max-w-md overflow-y-auto rounded-2xl p-5"
         onClick={(e) => e.stopPropagation()}
+        style={{
+          background: "rgba(52,52,62,0.42)",
+          backdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+          WebkitBackdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+          border: "1px solid rgba(255,255,255,0.22)",
+          borderRadius: 20,
+          boxShadow:
+            "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.05), 0 24px 60px rgba(0,0,0,0.45)",
+        }}
       >
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Add new Palette</h2>
-          <button onClick={onClose} className="text-white/50 hover:text-white">
-            X
-          </button>
-        </div>
+        <h2 className="text-lg font-semibold">
+          {isEditing ? `Edit ${palette?.name}` : "New Palette"}
+        </h2>
 
-        <label className="text-sm text-white/80">Palette Name: </label>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Enter name...."
-          className="mt-1 w-full rounded-xl border border-white/15 bg-transparent px-4 py-2.5 outline-none placeholder:text-white/30"
-        />
+        <div className="mt-4 space-y-3">
+          <div>
+            <label className="mb-1 block text-xs text-white/60">Palette name</label>
+            <input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} placeholder="Palette name" className={inputCls} />
+          </div>
 
-        <label className="mt-4 block text-sm text-white/80">
-          Description (optional):{" "}
-        </label>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Enter description here..."
-          rows={4}
-          className="mt-1 w-full resize-none rounded-xl border border-white/15 bg-transparent px-4 py-2.5 outline-none placeholder:text-white/30"
-        />
+          <div>
+            <label className="mb-1 block text-xs text-white/60">Description</label>
+            <textarea ref={descRef} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" rows={2} className={inputCls} />
+          </div>
 
-        <div className="mt-4 flex item-center justify-between">
-          <span className="text-sm text-white/80">Colors: </span>
-          <label className="flex items-center gap-2 text-sm">
-            Type:
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as colorType)}
-              className="rounded-lg bg-[#2a2a2a] px-2 py-1 outline-none"
-            >
-              <option value="hex">hex</option>
-              <option value="rgb">rgb</option>
-              <option value="hsl">hsl</option>
-              <option value="hsv">hsv</option>
-            </select>
-          </label>
-        </div>
+          <div>
+            <label className="mb-1 block text-xs text-white/60">Tags (comma separated)</label>
+            <input ref={tagsRef} value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="neon, pastel, dark" className={inputCls} />
+          </div>
 
-        <div className="mt-2 space-y-2">
-          {rows.map((row, i) => {
-            const hex = hexes[i];
-            return (
-              <div key={i} className="flex items-center gap-2">
-                <div
-                  className="h-9 w-14 shrink-0 rounded-md border border-white/15"
-                  style={{ background: hex ?? "#333" }}
-                />
+          <div>
+            <label className="mb-1 block text-xs text-white/60">Source</label>
+            <input ref={sourceRef} value={source} onChange={(e) => setSource(e.target.value)} placeholder="Where did you get it?" className={inputCls} />
+          </div>
 
-                <input
-                  value={row}
-                  onChange={(e) => {
-                    const next = [...rows];
-                    next[i] = e.target.value;
-                    setRows(next);
-                  }}
-                  placeholder={placeHolder(type)}
-                  className="flex-1 rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-white/30"
-                />
-
-                <span className="w-10 text-center text-white/30">—||—</span>
-                <span className="w-16 truncate text-xs text-white/60">
-                  {hex ?? "invalid"}
-                </span>
-                {rows.length > 1 && (
-                  <button
-                    onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                    className="text-white/40 hover:text-white"
+          <div>
+            <label className="mb-2 block text-xs text-white/60">Colors • {colors.length}</label>
+            <div className="space-y-2">
+              {colors.map((c, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <label
+                    className="relative h-10 w-12 shrink-0 cursor-pointer overflow-hidden rounded-lg"
+                    style={{
+                      background: /^#[0-9A-Fa-f]{6}$/.test(c) ? c : "#333",
+                      border: "1px solid rgba(255,255,255,0.35)",
+                      boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                    }}
                   >
-                    ✕
+                    <input
+                      type="color"
+                      value={/^#[0-9A-Fa-f]{6}$/.test(c) ? c : "#808080"}
+                      onChange={(e) => updateColor(i, e.target.value)}
+                      className="absolute inset-0 cursor-pointer opacity-0"
+                    />
+                  </label>
+
+                  <input
+                    value={c}
+                    onChange={(e) => updateColor(i, e.target.value)}
+                    placeholder="#12121A"
+                    maxLength={7}
+                    className={`${inputCls} font-mono uppercase`}
+                  />
+
+                  {/* FIX 2: × is small again, NOT full-width */}
+                  <button
+                    onClick={() => removeColor(i)}
+                    disabled={colors.length <= 1}
+                    className="shrink-0 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-2.5 text-sm text-white/70 backdrop-blur-md transition hover:bg-white/[0.12] disabled:opacity-30"
+                  >
+                    ×
                   </button>
-                )}
-              </div>
-            );
-          })}
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={addColor}
+              className="mt-2 w-full rounded-xl border border-dashed border-white/25 bg-white/[0.04] py-2 text-sm text-white/60 backdrop-blur-md transition hover:border-white/40 hover:text-white"
+            >
+              + Add color
+            </button>
+          </div>
         </div>
 
-        <button
-          onClick={() => setRows([...rows, ""])}
-          className="mt-2 text-sm text-white/60 hover:text-white"
-        >
-          + Add color
-        </button>
-
-        <label className="mt-4 block text-sm text-white/80">Tags: (Start with hash and comma separated)</label>
-        <input 
-        value={tagText}
-          onChange={(e) => setTagText(e.target.value)}
-          placeholder="Enter here... e.g. #neon, #dark"
-          className="mt-1 w-full rounded-xl border border-white/15 bg-transparent px-4 py-2.5 outline-none placeholder:text-white/30"
-        />
-
-        <label className="mt-4 block text-sm text-white/80">Source: (optional)</label>
-        <input
-        value={source}
-        onChange={(e) => setSource(e.target.value)}
-        placeholder="Enter URL here..."
-        className="mt-1 w-full rounded-xl border border-white/15 bg-transparent px-4 py-2.5 outline-none placeholder:text-white/30"
-        />
-
-        <div className="mt-6 flex justify-end gap-2">
-            <button onClick={onClose} className="rounded-lg border border-white/20 px-4 py-2 text-sm">Cancel</button>
-            <button
+        {/* FIX 3: glass buttons */}
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            onClick={onClose}
+            className="rounded-xl border border-white/15 bg-white/[0.07] px-4 py-2 text-sm text-white/85 backdrop-blur-md transition hover:bg-white/[0.14]"
+          >
+            Cancel
+          </button>
+          <button
             onClick={handleSave}
-            disabled={!allValid}
-            className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-40"
-            >
-                Save
-            </button>
+            className="rounded-xl border border-violet-300/30 bg-violet-500/70 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-violet-500/85"
+          >
+            {isEditing ? "Save changes" : "Create"}
+          </button>
         </div>
       </div>
     </div>
