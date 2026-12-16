@@ -1,48 +1,99 @@
 import { useState } from "react";
 import PaletteCard from "../components/PaletteCard";
 import ColorCard from "../components/ColorCard";
-import AddPaletteModal, { type NewPalette } from "../components/AddPaletteModal";
+import AddPaletteModal, {
+  type NewPalette,
+} from "../components/AddPaletteModal";
+import type { EditField } from "../components/PaletteContextMenu";
 
 type Palette = {
   id: number;
   name: string;
   description: string;
-  color: string[];
+  color: string[]; // <-- keep this name everywhere, NOT colors
   tags: string[];
   source: string;
 };
 
 const INITIAL: Palette[] = [
-  { id: 2, name: "Palette 2", description: "", color: ["#ABB1FF", "#3DDB1A", "#154FDF", "#3E1ADB", "#987BA1"], tags: [], source: "" },
-  { id: 1, name: "Palette 1", description: "", color: ["#12121A", "#2EABCE", "#346AFF", "#761ABD", "#9DBA12", "#BD1212"], tags: [], source: "" },
+  {
+    id: 2,
+    name: "Palette 2",
+    description: "",
+    color: ["#ABB1FF", "#3DDB1A", "#154FDF", "#3E1ADB", "#987BA1"],
+    tags: [],
+    source: "",
+  },
+  {
+    id: 1,
+    name: "Palette 1",
+    description: "",
+    color: ["#12121A", "#2EABCE", "#346AFF", "#761ABD", "#9DBA12", "#BD1212"],
+    tags: [],
+    source: "",
+  },
 ];
 
 export default function HomePage() {
-  // NO DB, NO FETCH — only useState on homepage
   const [palettes, setPalettes] = useState<Palette[]>(INITIAL);
   const [activeId, setActiveId] = useState(2);
   const [showModal, setShowModal] = useState(false);
+  const [editingPalette, setEditingPalette] = useState<Palette | null>(null);
+  const [editField, setEditField] = useState<EditField>("name");
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
+  // FIX 3: was { ...p, colors } - wrong key, now color
   const updateActiveColors = (colors: string[]) => {
-    setPalettes(palettes.map((p) => (p.id === active.id ? { ...p, colors } : p)));
+    setPalettes((prev) =>
+      prev.map((p) => (p.id === active.id ? { ...p, color: colors } : p)),
+    );
   };
 
+  // FIX 2: delete actually exists now
+  const deletePalette = (id: number) => {
+    setPalettes((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      // if we deleted the active one, move active to first remaining
+      if (id === activeId && next.length > 0) setActiveId(next[0].id);
+      return next;
+    });
+  };
+
+  // FIX 4: same save handles CREATE + EDIT
   const handleSave = (np: NewPalette) => {
-    const newPalette: Palette = { ...np, id: Date.now() };
-    setPalettes([newPalette, ...palettes]);
-    setActiveId(newPalette.id);
+    if (editingPalette) {
+      // EDIT - keep same id, update fields
+      setPalettes((prev) =>
+        prev.map((p) => (p.id === editingPalette.id ? { ...p, ...np } : p)),
+      );
+    } else {
+      // CREATE - new id
+      const newPalette: Palette = { ...np, id: Date.now() };
+      setPalettes((prev) => [newPalette, ...prev]);
+      setActiveId(newPalette.id);
+    }
     setShowModal(false);
+    setEditingPalette(null);
   };
 
-    return (
+  const closeModal = () => {
+    setShowModal(false);
+    setEditingPalette(null);
+  };
+
+  if (!active) return null;
+
+  return (
     <div className="min-h-screen bg-[#141417] px-6 py-6 text-white">
       {/* TOP STRIP */}
       <div className="flex gap-3 overflow-x-auto pb-2">
         <button
-          onClick={() => setShowModal(true)}
-           style={{ height: 162, width: 64 }} 
+          onClick={() => {
+            setEditingPalette(null); // FIX 5: + means NEW, clear edit
+            setShowModal(true);
+          }}
+          style={{ height: 162, width: 64 }}
           className="flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/25 bg-[#222228] text-2xl text-white/50 hover:border-violet-400/70 hover:text-white"
         >
           +
@@ -55,12 +106,14 @@ export default function HomePage() {
             colors={p.color}
             active={p.id === active.id}
             onSelect={() => setActiveId(p.id)}
-            onDelete={() => {
-              if (palettes.length <= 1) return;
-              const rest = palettes.filter((x) => x.id !== p.id);
-              setPalettes(rest);
-              if (p.id === active.id) setActiveId(rest[0].id);
+            onEdit={(field) => {
+              // FIX 1: was setEditingPalette(palettes) - array, now single p
+              setEditingPalette(p);
+              setEditField(field);
+              setShowModal(true);
             }}
+            // FIX 2: was deletePalette(palettes.id) - now real fn + p.id
+            onDelete={() => deletePalette(p.id)}
           />
         ))}
       </div>
@@ -81,13 +134,13 @@ export default function HomePage() {
           />
         ))}
 
-<button
-  onClick={() => updateActiveColors([...active.color, "#808080"])}
-  style={{ height: 180 }} // same as ColorCard
-  className="flex items-center justify-center rounded-xl border-2 border-dashed border-white/30 bg-[#ececec] text-sm font-medium text-black/60 hover:border-violet-400/70 hover:bg-white hover:text-black"
->
-    + Add Color
-</button>
+        <button
+          onClick={() => updateActiveColors([...active.color, "#808080"])}
+          style={{ height: 180 }}
+          className="flex items-center justify-center rounded-xl border-2 border-dashed border-white/30 bg-[#ececec] text-sm font-medium text-black/60 hover:border-violet-400/70 hover:bg-white hover:text-black"
+        >
+          + Add Color
+        </button>
       </div>
 
       <p className="fixed bottom-4 left-6 text-xs text-white/30">
@@ -95,7 +148,12 @@ export default function HomePage() {
       </p>
 
       {showModal && (
-        <AddPaletteModal onClose={() => setShowModal(false)} onSave={handleSave} />
+        <AddPaletteModal
+          onClose={closeModal}
+          onSave={handleSave}
+          palette={editingPalette} // <-- modal knows EDIT vs CREATE
+          initialFocus={editField} // <-- modal focuses name/desc/tags/source
+        />
       )}
     </div>
   );
