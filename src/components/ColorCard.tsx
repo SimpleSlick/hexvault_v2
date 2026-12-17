@@ -144,14 +144,6 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
           >
             {copied ? <Check size={13} /> : <Copy size={13} />}
           </button>
-          <button
-            onClick={copy}
-            className={glassBtn}
-            style={{ ...glassStyle, fontSize: 11 }}
-            title="Copy hex"
-          >
-            {copied ? "✓" : "⧉"}
-          </button>
         </div>
 
         <div
