@@ -131,6 +131,9 @@ export default function HomePage() {
               nextColors[i] = next;
               updateActiveColors(nextColors);
             }}
+            onDelete={() =>
+              updateActiveColors(active.color.filter((_, j) => j !== i))
+            }
           />
         ))}
 
