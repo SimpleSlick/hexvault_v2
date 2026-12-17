@@ -1,6 +1,8 @@
 import { useState } from "react";
 import ColorContextMenu, { type ColorAction } from "./ColorContextMenu";
 import { parseColor } from "../lib/parseColor";
+import ColorPickerPopover from "./ColorPickerPopOver";
+import { Pipette, Copy, Check } from "lucide-react";
 
 type Props = {
   hex: string;
@@ -21,6 +23,7 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [showInfo, setShowInfo] = useState(false);
   const { r, g, b } = hexToRgb(hex);
+  const [picker, setPicker] = useState<{ x: number; y: number } | null>(null);
 
   const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   const isBright = brightness > 0.65;
@@ -45,8 +48,7 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
   // MENU ACTIONS
   const handleAction = (action: ColorAction) => {
     if (action === "edit") {
-      setDraft(hex);
-      setEditing(true);
+      setPicker({ x: menu?.x ?? 200, y: menu?.y ?? 200 });
     }
     if (action === "copy") doCopy();
     if (action === "info") setShowInfo(true);
@@ -122,19 +124,26 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
         </p>
 
         <div className="absolute right-2 top-2 flex gap-1.5">
-          <label
-            className={`${glassBtn} relative cursor-pointer`}
-            style={{ ...glassStyle, fontSize: 11 }}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              const rect = e.currentTarget.getBoundingClientRect();
+              setPicker({ x: rect.left - 200, y: rect.bottom + 8 });
+            }}
+            className={glassBtn}
+            style={glassStyle}
             title="Pick colour"
           >
-            ◐
-            <input
-              type="color"
-              value={hex}
-              onChange={(e) => onChange(e.target.value.toUpperCase())}
-              className="absolute inset-0 cursor-pointer opacity-0"
-            />
-          </label>
+            <Pipette size={13} />
+          </button>
+          <button
+            onClick={copy}
+            className={glassBtn}
+            style={glassStyle}
+            title="Copy hex"
+          >
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+          </button>
           <button
             onClick={copy}
             className={glassBtn}
@@ -199,6 +208,16 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
           y={menu.y}
           onClose={() => setMenu(null)}
           onPick={handleAction}
+        />
+      )}
+
+      {picker && (
+        <ColorPickerPopover
+          hex={hex}
+          x={picker.x}
+          y={picker.y}
+          onChange={onChange}
+          onClose={() => setPicker(null)}
         />
       )}
 
