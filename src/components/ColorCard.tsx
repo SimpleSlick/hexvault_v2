@@ -3,6 +3,7 @@ import ColorContextMenu, { type ColorAction } from "./ColorContextMenu";
 import { parseColor } from "../lib/parseColor";
 import ColorPickerPopover from "./ColorPickerPopOver";
 import { Pipette, Copy, Check } from "lucide-react";
+import ColorInfoModal from "./colorInfoModal";
 
 type Props = {
   hex: string;
@@ -215,56 +216,7 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
 
       {/* MORE INFO */}
       {showInfo && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={() => setShowInfo(false)}
-          style={{
-            background: "rgba(0,0,0,0.28)",
-            backdropFilter: "blur(14px) saturate(140%)",
-            WebkitBackdropFilter: "blur(14px) saturate(140%)",
-          }}
-        >
-          <div
-            className="w-full max-w-xs rounded-2xl p-5 text-white"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "rgba(52,52,62,0.42)",
-              backdropFilter: "blur(32px) saturate(180%)",
-              WebkitBackdropFilter: "blur(32px) saturate(180%)",
-              border: "1px solid rgba(255,255,255,0.22)",
-              boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.28), 0 24px 60px rgba(0,0,0,0.45)",
-            }}
-          >
-            <div
-              className="mb-4 h-20 rounded-xl"
-              style={{
-                background: hex,
-                border: "1px solid rgba(255,255,255,0.25)",
-              }}
-            />
-            <p className="font-mono font-bold" style={{ fontSize: 20 }}>
-              {hex}
-            </p>
-            <div
-              className="mt-3 space-y-1.5 text-white/75"
-              style={{ fontSize: 13 }}
-            >
-              <p>
-                RGB&nbsp;&nbsp;rgb({r}, {g}, {b})
-              </p>
-              <p>Type&nbsp;&nbsp;{isBright ? "Bright color" : "Dark color"}</p>
-              <p>Brightness&nbsp;&nbsp;{Math.round(brightness * 100)}%</p>
-            </div>
-            <button
-              onClick={() => setShowInfo(false)}
-              className="mt-5 w-full rounded-xl border border-white/15 bg-white/[0.07] py-2 text-white/85 backdrop-blur-md transition hover:bg-white/[0.14]"
-              style={{ fontSize: 13 }}
-            >
-              Close
-            </button>
-          </div>
-        </div>
+        <ColorInfoModal hex={hex} onClose={() => setShowInfo(false)} />
       )}
     </>
   );
