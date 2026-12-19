@@ -2,6 +2,55 @@ import { useState } from "react";
 import { Copy, X, Check } from "lucide-react";
 
 type Props = { hex: string; onClose: () => void };
+type Lab = [number, number, number];
+
+function hexToOklab(hex: string): Lab {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v: number) => {
+    v /= 255;
+    return v <= 0.0405 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const r = lin((n >> 16) & 255),
+    g = lin((n >> 8) & 255),
+    b = lin(n & 255);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function okLabToHex([L, a, B]: Lab): string {
+  const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * B, 3);
+  const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * B, 3);
+  const s = Math.pow(L - 0.0894841775 * a - 1.291485548 * B, 3);
+
+  const enc = (v: number) => {
+    v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+    return Math.round(Math.max(0, Math.min(1, v)) * 255) // gamut clamp
+      .toString(16)
+      .padStart(2, "0");
+  };
+
+  return (
+    "#" +
+    enc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s) +
+    enc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s) +
+    enc(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)
+  ).toUpperCase();
+}
+
+function mixOklab(base: Lab, target: Lab, amount: number): string {
+  return okLabToHex([
+    base[0] + (target[0] - base[0]) * amount,
+    base[1] + (target[1] - base[1]) * amount,
+    base[2] + (target[2] - base[2]) * amount,
+  ]);
+}
 
 // conversions
 function toLab(r: number, b: number, g: number) {
@@ -129,6 +178,19 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
     setTimeout(() => setCopied(null), 1000);
   };
 
+  const steps = [0.85, 0.7, 0.55, 0.4, 0.25, 0.1];
+  const base = hexToOklab(hex);
+
+  const scales: Record<string, string[]> = {
+    tones: steps.map((a) => mixOklab(base, [base[0], 0, 0] as Lab, a)),
+    // tint: toward white in OKLab = [1, 0, 0]
+    tints: steps.map((a) => mixOklab(base, [1, 0, 0] as Lab, a)),
+    // shade: toward black = [0, 0, 0]
+    shades: [...steps]
+      .reverse()
+      .map((a) => mixOklab(base, [0, 0, 0] as Lab, a)),
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -216,9 +278,9 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
             { label: "Accented Analogous", count: 4 },
             { label: "Square", count: 4 },
             { label: "Discordant", count: 4 },
-            { label: "Pentadic", count: 5},
-            {label: "Septadic", count: 7},
-            {label: "Octadic", count: 8}
+            { label: "Pentadic", count: 5 },
+            { label: "Septadic", count: 7 },
+            { label: "Octadic", count: 8 },
           ].map((section) => (
             <div key={section.label}>
               <p className="mb-1.5 text-white/70" style={{ fontSize: 13 }}>
@@ -229,18 +291,25 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
                 className="grid gap-1.5"
                 style={{ gridTemplateColumns: `repeat(${section.count}, 1fr)` }}
               >
-                {Array.from({ length: section.count }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="rounded-lg"
-                    style={{
-                      height: section.count === 6 ? 38 : 44,
-                      background: "rgba(255,255,255,0.05)",
-                      border: "1px solid rgba(255,255,255,0.22)",
-                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12)",
-                    }}
-                  />
-                ))}
+                {Array.from({ length: section.count }).map((_, i) => {
+                  const color = scales[section.label.toLowerCase()]?.[i];
+                  return (
+                    <button
+                      key={i}
+                      title={color ?? ""}
+                      onClick={() =>
+                        color && copy(`${section.label}-${i}`, color)
+                      }
+                      className="rounded-lg transition hover:scale-[1.04]"
+                      style={{
+                        height: section.count === 6 ? 38 : 44,
+                        background: color ?? "rgba(255,255,255,0.05)",
+                        border: "1px solid rgba(255,255,255,0.22)",
+                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12)",
+                      }}
+                    />
+                  );
+                })}
               </div>
             </div>
           ))}
