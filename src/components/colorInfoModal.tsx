@@ -52,6 +52,18 @@ function mixOklab(base: Lab, target: Lab, amount: number): string {
   ]);
 }
 
+function rotateHue(base: Lab, degrees: number): string {
+  const rad = (degrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  return okLabToHex([
+    base[0],
+    base[1] * cos - base[2] * sin,
+    base[1] * sin + base[2] * cos,
+  ]);
+}
+
 // conversions
 function toLab(r: number, b: number, g: number) {
   const f = (v: number) => {
@@ -183,12 +195,52 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
 
   const scales: Record<string, string[]> = {
     tones: steps.map((a) => mixOklab(base, [base[0], 0, 0] as Lab, a)),
-    // tint: toward white in OKLab = [1, 0, 0]
     tints: steps.map((a) => mixOklab(base, [1, 0, 0] as Lab, a)),
-    // shade: toward black = [0, 0, 0]
     shades: [...steps]
       .reverse()
       .map((a) => mixOklab(base, [0, 0, 0] as Lab, a)),
+
+    complementary: [hex.toUpperCase(), rotateHue(base, 180)],
+    "split-complementary": [
+      hex.toUpperCase(),
+      rotateHue(base, 150),
+      rotateHue(base, 210),
+    ],
+    triadic: [hex.toUpperCase(), rotateHue(base, 120), rotateHue(base, 240)],
+    square: [
+      hex.toUpperCase(),
+      rotateHue(base, 90),
+      rotateHue(base, 180),
+      rotateHue(base, 270),
+    ],
+    pentadic: [
+      hex.toUpperCase(),
+      rotateHue(base, 72),
+      rotateHue(base, 144),
+      rotateHue(base, 216),
+      rotateHue(base, 288),
+    ],
+    hexodic: [
+      hex.toUpperCase(),
+      rotateHue(base, 60),
+      rotateHue(base, 120),
+      rotateHue(base, 180),
+      rotateHue(base, 240),
+      rotateHue(base, 300),
+    ],
+    analogous: [rotateHue(base, -30), hex.toUpperCase(), rotateHue(base, 30)],
+    tetradic: [
+      hex.toUpperCase(),
+      rotateHue(base, 60),
+      rotateHue(base, 180),
+      rotateHue(base, 240),
+    ],
+    "accented analogous": [
+      rotateHue(base, -30),
+      hex.toUpperCase(),
+      rotateHue(base, 30),
+      rotateHue(base, 180),
+    ],
   };
 
   return (
