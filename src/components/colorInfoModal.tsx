@@ -144,7 +144,7 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
         style={{
           maxHeight: "90vh",
-          maxWidth : "29vw",
+          maxWidth: "29vw",
           background: "rgba(52,52,62,0.42)",
           backdropFilter: "blur(32px) saturate(180%)",
           WebkitBackdropFilter: "blur(32px) saturate(180%)",
@@ -199,6 +199,50 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
                 <Copy size={13} className="shrink-0 text-white/30" />
               )}
             </button>
+          ))}
+        </div>
+
+        <div className="mt-5 space-y-4 border-t border-white/10 pt-4">
+          {[
+            { label: "Tones", count: 6 },
+            { label: "Tints", count: 6 },
+            { label: "Shades", count: 6 },
+            { label: "Complementary", count: 2 },
+            { label: "Split-complementary", count: 3 },
+            { label: "Triadic", count: 3 },
+            { label: "Analogous", count: 3 },
+            { label: "Tetradic", count: 4 },
+            { label: "Hexodic", count: 6 },
+            { label: "Accented Analogous", count: 4 },
+            { label: "Square", count: 4 },
+            { label: "Discordant", count: 4 },
+            { label: "Pentadic", count: 5},
+            {label: "Septadic", count: 7},
+            {label: "Octadic", count: 8}
+          ].map((section) => (
+            <div key={section.label}>
+              <p className="mb-1.5 text-white/70" style={{ fontSize: 13 }}>
+                {section.label}
+              </p>
+
+              <div
+                className="grid gap-1.5"
+                style={{ gridTemplateColumns: `repeat(${section.count}, 1fr)` }}
+              >
+                {Array.from({ length: section.count }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="rounded-lg"
+                    style={{
+                      height: section.count === 6 ? 38 : 44,
+                      background: "rgba(255,255,255,0.05)",
+                      border: "1px solid rgba(255,255,255,0.22)",
+                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12)",
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
           ))}
         </div>
 
