@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { EditField } from "./PaletteContextMenu";
-import { parseColor } from "../lib/parseColor";
+import { parseColor } from "../lib/colors";
 
 export type NewPalette = {
   name: string;

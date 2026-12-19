@@ -1,6 +1,6 @@
 import { useState } from "react";
 import ColorContextMenu, { type ColorAction } from "./ColorContextMenu";
-import { parseColor } from "../lib/parseColor";
+import { parseColor, hexToRgb, isBrightColor } from "../lib/colors";
 import ColorPickerPopover from "./ColorPickerPopOver";
 import { Pipette, Copy, Check } from "lucide-react";
 import ColorInfoModal from "./colorInfoModal";
@@ -10,11 +10,6 @@ type Props = {
   onChange: (next: string) => void;
   onDelete: () => void;
 };
-
-function hexToRgb(hex: string) {
-  const n = parseInt(hex.replace("#", ""), 16);
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-}
 
 export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
   const hex = parseColor(rawHex)?.hex ?? "#808080";
@@ -26,8 +21,7 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
   const { r, g, b } = hexToRgb(hex);
   const [picker, setPicker] = useState<{ x: number; y: number } | null>(null);
 
-  const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  const isBright = brightness > 0.65;
+  const isBright = isBrightColor(hex);
 
   const commit = () => {
     const parsed = parseColor(draft); // accepts 901adb / rgb() / hsl() / hsv()

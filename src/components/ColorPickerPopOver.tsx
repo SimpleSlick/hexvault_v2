@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { Pipette, CircleDot, Square } from "lucide-react";
-import { parseColor } from "../lib/parseColor";
+import { CircleDot, Square } from "lucide-react";
+import { parseColor, hexToHsv, hsvToHex } from "../lib/colors";
 
 type Props = {
   hex: string;
@@ -9,31 +9,6 @@ type Props = {
   onChange: (next: string) => void;
   onClose: () => void;
 };
-
-// HSV <-> HEX
-function hexToHsv(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  let h = 0;
-  if (d) {
-    if (max === r) h = ((g - b) / d) % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60; if (h < 0) h += 360;
-  }
-  return { h, s: max ? (d / max) * 100 : 0, v: max * 100 };
-}
-function hsvToHex(h: number, s: number, v: number) {
-  s /= 100; v /= 100;
-  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
-  const [r, g, b] =
-    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] :
-    h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return "#" + [r, g, b].map((n) =>
-    Math.round((n + m) * 255).toString(16).padStart(2, "0")
-  ).join("").toUpperCase();
-}
 
 export default function ColorPickerPopover({ hex, x, y, onChange, onClose }: Props) {
   const [tab, setTab] = useState<"picker" | "wheel">("picker");
