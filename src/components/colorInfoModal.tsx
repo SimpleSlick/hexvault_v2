@@ -193,6 +193,11 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
   const steps = [0.85, 0.7, 0.55, 0.4, 0.25, 0.1];
   const base = hexToOklab(hex);
 
+  const equidistant = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      i === 0 ? hex.toUpperCase() : rotateHue(base, (360 / count) * i),
+    );
+
   const scales: Record<string, string[]> = {
     tones: steps.map((a) => mixOklab(base, [base[0], 0, 0] as Lab, a)),
     tints: steps.map((a) => mixOklab(base, [1, 0, 0] as Lab, a)),
@@ -241,6 +246,15 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
       rotateHue(base, 30),
       rotateHue(base, 180),
     ],
+
+    discordant: [
+      hex.toUpperCase(),
+      rotateHue(base, 30),
+      rotateHue(base, 180),
+      rotateHue(base, 210),
+    ],
+    septadic: equidistant(7), // 51.43° steps
+    octadic: equidistant(8), // 45° steps
   };
 
   return (
