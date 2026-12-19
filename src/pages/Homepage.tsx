@@ -5,6 +5,7 @@ import AddPaletteModal, {
   type NewPalette,
 } from "../components/AddPaletteModal";
 import type { EditField } from "../components/PaletteContextMenu";
+import AddColorModal from "../components/AddColorModal";
 
 type Palette = {
   id: number;
@@ -40,6 +41,7 @@ export default function HomePage() {
   const [showModal, setShowModal] = useState(false);
   const [editingPalette, setEditingPalette] = useState<Palette | null>(null);
   const [editField, setEditField] = useState<EditField>("name");
+  const [showColorModal, setShowColorModal] = useState(false);
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
@@ -138,8 +140,15 @@ export default function HomePage() {
         ))}
 
         <button
-          onClick={() => updateActiveColors([...active.color, "#808080"])}
-          style={{ height: 180 }}
+          onClick={() => setShowColorModal(true)}
+          style={{
+            height: 180,
+            background: "rgba(52,52,62,0.42)",
+            backdropFilter: "blur(32px) saturate(180%)",
+            WebkitBackdropFilter: "blur(32px) saturate(180%)",
+            border: "1px dashed rgba(255,255,255,0.30)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.20)",
+          }}
           className="flex items-center justify-center rounded-xl border-2 border-dashed border-white/30 bg-[#ececec] text-sm font-medium text-black/60 hover:border-violet-400/70 hover:bg-white hover:text-black"
         >
           + Add Color
@@ -156,6 +165,16 @@ export default function HomePage() {
           onSave={handleSave}
           palette={editingPalette} // <-- modal knows EDIT vs CREATE
           initialFocus={editField} // <-- modal focuses name/desc/tags/source
+        />
+      )}
+
+      {showColorModal && (
+        <AddColorModal
+          onClose={() => setShowColorModal(false)}
+          onAdd={(hex) => {
+            updateActiveColors([...active.color, hex]);
+            setShowColorModal(false);
+          }}
         />
       )}
     </div>
