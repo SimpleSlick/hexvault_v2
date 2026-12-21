@@ -7,8 +7,11 @@ import {
   Settings,
   PanelLeft,
   Hexagon,
+  MoreVertical,
+  Crown
 } from "lucide-react";
 import { RECENT_PALETTES, NAV_ITEMS, type NavId } from "../data/mock";
+import { useState } from "react";
 
 type Props = {
   collapsed: boolean;
@@ -34,18 +37,16 @@ export default function SideBar({
   // Labels: on collapse fade FIRST (0ms), on expand fade AFTER (140ms) sidebar grows
   const labelDelay = collapsed ? "0ms" : "140ms";
   const labelStyle = { transitionDelay: labelDelay } as React.CSSProperties;
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   return (
     <aside
       className={`h-screen shrink-0 flex flex-col bg-zinc-950 border-r border-white/5 overflow-hidden ${
         collapsed ? "w-14" : "w-60"
       }`}
-      style={{
-        // width animates alone, different curve per direction
-        transition: "width 380ms cubic-bezier(0.22, 1, 0.36, 1)",
-      }}
+      style={{ transition: "width 380ms cubic-bezier(0.22, 1, 0.36, 1)" }}
     >
-      {/* Header - icon NEVER moves, stays left in both states */}
+      {/* Header */}
       <div className="flex items-center h-14 px-3 shrink-0">
         <button onClick={onToggle} className="flex items-center gap-2 min-w-0">
           <span className="relative grid place-items-center w-8 h-8 shrink-0">
@@ -72,7 +73,7 @@ export default function SideBar({
         </button>
       </div>
 
-      {/* Nav - buttons ALWAYS justify-start, icon stays at same x. Only label animates. */}
+      {/* Nav */}
       <div className="flex flex-col gap-1 px-2">
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.icon];
@@ -102,7 +103,7 @@ export default function SideBar({
         })}
       </div>
 
-      {/* History - fades, doesn't jump */}
+      {/* History list */}
       <div
         className={`flex flex-col flex-1 min-h-0 px-2 pt-5 overflow-hidden transition-opacity duration-200 ${
           collapsed ? "opacity-0" : "opacity-100"
@@ -127,36 +128,76 @@ export default function SideBar({
         </div>
       </div>
 
-      {/* Bottom - ALWAYS rendered, animates height instead of mounting */}
-      <div className="shrink-0 border-t border-white/5 overflow-hidden">
+      {/* Bottom - account + 3 dot right side */}
+      <div className="shrink-0 border-t border-white/5">
         <div
-          className={`flex flex-col items-center gap-1 overflow-hidden transition-[max-height,opacity] duration-300 ${
-            collapsed ? "max-h-24 opacity-100 py-2" : "max-h-0 opacity-0 py-0"
+          className={`flex px-3 py-2.5 ${
+            collapsed ? "flex-col items-center gap-1.5" : "flex-row items-center gap-2.5"
           }`}
         >
-          <button className="w-10 h-10 grid place-items-center rounded-xl text-zinc-400 hover:bg-white/10 hover:text-white">
-            <History className="w-5 h-5" />
+          <button className="flex min-w-0 items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-fuchsia-500 to-pink-500 text-sm font-bold">
+              B
+            </span>
+            <span
+              style={labelStyle}
+              className={`min-w-0 whitespace-nowrap overflow-hidden transition-[width,opacity] duration-200 ${
+                collapsed ? "w-0 opacity-0" : "w-32 opacity-100"
+              }`}
+            >
+              <span className="block truncate text-left text-sm font-medium">BûNñY</span>
+              <span className="block truncate text-left text-xs text-zinc-500">blexed@hexvault.dev</span>
+            </span>
           </button>
-          <button className="w-10 h-10 grid place-items-center rounded-xl text-zinc-400 hover:bg-white/10 hover:text-white">
-            <Settings className="w-5 h-5" />
-          </button>
-        </div>
 
-        <button className="flex items-center gap-2.5 w-full px-3 py-2.5">
-          <span className="w-8 h-8 rounded-full bg-gradient-to-br from-fuchsia-500 to-pink-500 grid place-items-center font-bold text-sm shrink-0">
-            B
-          </span>
-          <span
-            style={labelStyle}
-            className={`min-w-0 whitespace-nowrap overflow-hidden transition-[width,opacity] duration-200 ${
-              collapsed ? "w-0 opacity-0" : "w-32 opacity-100"
+          <button
+            title="More"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setMenu(menu ? null : { x: r.right, y: r.top });
+            }}
+            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white ${
+              collapsed ? "" : "ml-auto"
             }`}
           >
-            <span className="block text-sm font-medium truncate text-left">BûNñY</span>
-            <span className="block text-xs text-zinc-500 truncate text-left">blexed@hexvault.dev</span>
-          </span>
-        </button>
+            <MoreVertical className="h-5 w-5" />
+          </button>
+        </div>
       </div>
+
+      {menu && (
+        <>
+          <div className="fixed inset-0 z-[70]" onClick={() => setMenu(null)} />
+          <div
+            className="fixed z-[71] overflow-hidden rounded-xl p-1.5"
+            style={{
+              left: menu.x,
+              bottom: window.innerHeight - menu.y + 8,
+              width: 210,
+              background: "rgba(52,52,62,0.42)",
+              backdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+              WebkitBackdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+              border: "1px solid rgba(255,255,255,0.22)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.28), 0 16px 40px rgba(0,0,0,0.5)",
+            }}
+          >
+            {[
+              { label: "History", Icon: History },
+              { label: "Plans", Icon: Crown },
+              { label: "Settings", Icon: Settings },
+            ].map(({ label, Icon }) => (
+              <button
+                key={label}
+                onClick={() => setMenu(null)}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-white/90 transition hover:bg-white/10 hover:text-white"
+              >
+                <Icon size={16} className="shrink-0 text-white/60" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </aside>
   );
 }
