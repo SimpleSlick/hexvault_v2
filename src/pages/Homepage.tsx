@@ -143,15 +143,29 @@ export default function HomePage() {
           onClick={() => setShowColorModal(true)}
           style={{
             height: 180,
-            background: "rgba(52,52,62,0.42)",
-            backdropFilter: "blur(32px) saturate(180%)",
-            WebkitBackdropFilter: "blur(32px) saturate(180%)",
+            background:
+              "linear-gradient(135deg, rgba(255,255,255,0.10) 0%, rgba(52,52,62,0.42) 55%, rgba(52,52,62,0.28) 100%)",
+            backdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+            WebkitBackdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
             border: "1px dashed rgba(255,255,255,0.30)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.20)",
+            boxShadow:
+              "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.05), 0 10px 24px rgba(0,0,0,0.35)",
           }}
-          className="flex items-center justify-center rounded-xl border-2 border-dashed border-white/30 bg-[#ececec] text-sm font-medium text-black/60 hover:border-violet-400/70 hover:bg-white hover:text-black"
+          className="group flex items-center justify-center rounded-2xl transition-all duration-300 hover:-translate-y-1"
         >
-          + Add Color
+          <span
+            className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-white/70 transition group-hover:text-white"
+            style={{
+              background: "rgba(255,255,255,0.08)",
+              backdropFilter: "blur(20px) saturate(160%)",
+              WebkitBackdropFilter: "blur(20px) saturate(160%)",
+              border: "1px solid rgba(255,255,255,0.22)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.30), 0 8px 24px rgba(0,0,0,0.25)",
+            }}
+          >
+            <span className="text-base leading-none">+</span> Add Color
+          </span>
         </button>
       </div>
 
