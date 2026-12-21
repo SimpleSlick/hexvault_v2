@@ -16,20 +16,46 @@ const glass: React.CSSProperties = {
 const glassBtn =
   "border border-white/15 bg-white/[0.07] text-white/85 backdrop-blur-md transition hover:bg-white/[0.14] hover:text-white";
 
+// only COMPLETE colors move the wheel while typing
+function isComplete(v: string): boolean {
+  const s = v.trim().toLowerCase();
+  return (
+    /^#?[0-9a-f]{6}([0-9a-f]{2})?$/.test(s) ||
+    /^(rgba?|hsla?|hsva?)\(.*\)$/.test(s) ||
+    /^\d{1,3}[\s,]+\d{1,3}[\s,]+\d{1,3}$/.test(s) ||
+    /^\d{1,3}[\s,]+\d{1,3}%[\s,]+\d{1,3}%$/.test(s)
+  );
+}
+
+// parseColor + bare hsl "210, 84%, 33%"
+function detect(v: string) {
+  const bare = v.trim().match(/^(\d{1,3})[\s,]+(\d{1,3})%[\s,]+(\d{1,3})%$/);
+  return bare
+    ? parseColor(`hsl(${bare[1]}, ${bare[2]}%, ${bare[3]}%)`)
+    : parseColor(v);
+}
+
 export default function AddColorModal({ onClose, onAdd }: Props) {
   const [hsl, setHsl] = useState({ h: 234, s: 100, l: 83 });
   const [text, setText] = useState<string | null>(null);
   const wheelRef = useRef<HTMLDivElement>(null);
   const hex = hslToHex(hsl.h, hsl.s, hsl.l);
 
+  // detected format for badge, only when complete
+  const detected = text && isComplete(text) ? detect(text) : null;
+
   const setFromText = (v: string) => {
-    const parsed = parseColor(v);
-    if (parsed) {
-      setHsl(hexToHsl(parsed.hex));
-      setText(null);
-    } else {
-      setText(v);
-    }
+    setText(v); // never overwrite typing
+    if (!isComplete(v)) return;
+    const parsed = detect(v);
+    if (parsed) setHsl(hexToHsl(parsed.hex));
+  };
+
+  const commitText = () => {
+    if (text === null) return;
+    const parsed = detect(text);
+    if (parsed) setHsl(hexToHsl(parsed.hex));
+    setText(null);
   };
 
   const pickWheel = (clientX: number, clientY: number) => {
@@ -74,13 +100,8 @@ export default function AddColorModal({ onClose, onAdd }: Props) {
         style={{ maxWidth: 320, ...glass }}
       >
         <div className="mb-4 flex items-center justify-between">
-          <p className="font-semibold" style={{ fontSize: 15 }}>
-            Add color
-          </p>
-          <button
-            onClick={onClose}
-            className={`${glassBtn} rounded-full p-1.5 text-white/70`}
-          >
+          <p className="font-semibold" style={{ fontSize: 15 }}>Add color</p>
+          <button onClick={onClose} className={`${glassBtn} rounded-full p-1.5 text-white/70`}>
             <X size={14} />
           </button>
         </div>
@@ -91,8 +112,7 @@ export default function AddColorModal({ onClose, onAdd }: Props) {
             onPointerDown={dragWheel}
             className="relative cursor-crosshair touch-none rounded-full"
             style={{
-              width: 196,
-              height: 196,
+              width: 196, height: 196,
               background:
                 "radial-gradient(circle, #fff 0%, transparent 70%), conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
               border: "1px solid rgba(255,255,255,0.25)",
@@ -103,25 +123,16 @@ export default function AddColorModal({ onClose, onAdd }: Props) {
             <div
               className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full"
               style={{
-                left: `${mx}%`,
-                top: `${my}%`,
-                background: hex,
-                border: "2px solid white",
-                boxShadow: "0 2px 8px rgba(0,0,0,0.5)",
+                left: `${mx}%`, top: `${my}%`, background: hex,
+                border: "2px solid white", boxShadow: "0 2px 8px rgba(0,0,0,0.5)",
               }}
             />
           </div>
         </div>
 
         <input
-          type="range"
-          min={0}
-          max={100}
-          value={hsl.l}
-          onChange={(e) => {
-            setHsl((p) => ({ ...p, l: +e.target.value }));
-            setText(null);
-          }}
+          type="range" min={0} max={100} value={hsl.l}
+          onChange={(e) => { setHsl((p) => ({ ...p, l: +e.target.value })); setText(null); }}
           className="mt-4 w-full cursor-pointer appearance-none rounded-full"
           style={{
             height: 14,
@@ -129,62 +140,58 @@ export default function AddColorModal({ onClose, onAdd }: Props) {
             border: "1px solid rgba(255,255,255,0.20)",
           }}
         />
-        <div
-          className="mt-1 flex justify-between text-white/45"
-          style={{ fontSize: 10 }}
-        >
+        <div className="mt-1 flex justify-between text-white/45" style={{ fontSize: 10 }}>
           <span>Dark</span>
           <span>Lightness {Math.round(hsl.l)}%</span>
           <span>Light</span>
         </div>
 
-        <div
-          className="mt-3 flex items-center gap-2 rounded-xl px-2 py-2"
-          style={glass}
-        >
+        <div className="mt-3 flex items-center gap-2 rounded-xl px-2 py-2" style={glass}>
           <div
             className="h-8 w-8 shrink-0 rounded-lg"
-            style={{
-              background: hex,
-              border: "1px solid rgba(255,255,255,0.35)",
-            }}
+            style={{ background: hex, border: "1px solid rgba(255,255,255,0.35)" }}
           />
           <input
             value={text ?? hex}
             onChange={(e) => setFromText(e.target.value)}
+            onBlur={commitText}
+            onKeyDown={(e) => e.key === "Enter" && commitText()}
             placeholder="Enter the color value"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent font-mono font-bold uppercase text-white outline-none placeholder:text-white/40"
+            className="min-w-0 flex-1 bg-transparent font-mono font-bold text-white outline-none placeholder:text-white/40"
             style={{ fontSize: 13 }}
           />
+          {detected && (
+            <span
+              className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-white/60"
+              style={{ fontSize: 10 }}
+            >
+              {detected.format}
+            </span>
+          )}
           <label
             className={`${glassBtn} shrink-0 cursor-pointer rounded-lg p-2 text-white/70`}
             title="Color picker"
           >
             <Pipette size={15} />
             <input
-              type="color"
-              value={hex}
-              onChange={(e) => setFromText(e.target.value)}
+              type="color" value={hex}
+              onChange={(e) => { setHsl(hexToHsl(e.target.value)); setText(null); }}
               className="hidden"
             />
           </label>
         </div>
 
         <div className="mt-4 flex gap-2">
-          <button
-            onClick={onClose}
-            className={`${glassBtn} flex-1 rounded-xl py-2`}
-            style={{ fontSize: 13 }}
-          >
+          <button onClick={onClose} className={`${glassBtn} flex-1 rounded-xl py-2`} style={{ fontSize: 13 }}>
             Cancel
           </button>
           <button
-            onClick={() => onAdd(hex)}
+            onClick={() => onAdd(detected?.hex ?? hex)}
             className="flex-1 rounded-xl border border-violet-300/30 bg-violet-500/70 py-2 font-semibold text-white backdrop-blur-md transition hover:bg-violet-500/85"
             style={{ fontSize: 13 }}
           >
-            Add {hex}
+            Add {detected?.hex ?? hex}
           </button>
         </div>
       </div>
