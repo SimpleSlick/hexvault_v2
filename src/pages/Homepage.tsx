@@ -6,12 +6,13 @@ import AddPaletteModal, {
 } from "../components/AddPaletteModal";
 import type { EditField } from "../components/PaletteContextMenu";
 import AddColorModal from "../components/AddColorModal";
+import Toast, { toast } from "../components/Toast";
 
 type Palette = {
   id: number;
   name: string;
   description: string;
-  color: string[]; // <-- keep this name everywhere, NOT colors
+  color: string[];
   tags: string[];
   source: string;
 };
@@ -45,35 +46,32 @@ export default function HomePage() {
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
-  // FIX 3: was { ...p, colors } - wrong key, now color
   const updateActiveColors = (colors: string[]) => {
     setPalettes((prev) =>
       prev.map((p) => (p.id === active.id ? { ...p, color: colors } : p)),
     );
   };
 
-  // FIX 2: delete actually exists now
   const deletePalette = (id: number) => {
     setPalettes((prev) => {
       const next = prev.filter((p) => p.id !== id);
-      // if we deleted the active one, move active to first remaining
       if (id === activeId && next.length > 0) setActiveId(next[0].id);
       return next;
     });
+    toast("Palette deleted");
   };
 
-  // FIX 4: same save handles CREATE + EDIT
   const handleSave = (np: NewPalette) => {
     if (editingPalette) {
-      // EDIT - keep same id, update fields
       setPalettes((prev) =>
         prev.map((p) => (p.id === editingPalette.id ? { ...p, ...np } : p)),
       );
+      toast("Changes saved");
     } else {
-      // CREATE - new id
       const newPalette: Palette = { ...np, id: Date.now() };
       setPalettes((prev) => [newPalette, ...prev]);
       setActiveId(newPalette.id);
+      toast("Palette created");
     }
     setShowModal(false);
     setEditingPalette(null);
@@ -84,8 +82,10 @@ export default function HomePage() {
     setEditingPalette(null);
   };
 
-  const addToCurrent = (hex: string) =>
+  const addToCurrent = (hex: string) => {
     updateActiveColors([...active.color, hex]);
+    toast("Added color to current palette", hex);
+  };
 
   const addToNewPalette = (hex: string) => {
     const p: Palette = {
@@ -97,17 +97,20 @@ export default function HomePage() {
       source: "",
     };
     setPalettes((prev) => [p, ...prev]);
+    toast("Added color to new palette", hex);
   };
 
   if (!active) return null;
 
   return (
     <div className="min-h-screen bg-[#141417] px-6 py-6 text-white">
+      <Toast />
+
       {/* TOP STRIP */}
       <div className="flex gap-3 overflow-x-auto pb-2">
         <button
           onClick={() => {
-            setEditingPalette(null); // FIX 5: + means NEW, clear edit
+            setEditingPalette(null);
             setShowModal(true);
           }}
           style={{ height: 162, width: 64 }}
@@ -124,12 +127,10 @@ export default function HomePage() {
             active={p.id === active.id}
             onSelect={() => setActiveId(p.id)}
             onEdit={(field) => {
-              // FIX 1: was setEditingPalette(palettes) - array, now single p
               setEditingPalette(p);
               setEditField(field);
               setShowModal(true);
             }}
-            // FIX 2: was deletePalette(palettes.id) - now real fn + p.id
             onDelete={() => deletePalette(p.id)}
           />
         ))}
@@ -150,9 +151,10 @@ export default function HomePage() {
               nextColors[i] = next;
               updateActiveColors(nextColors);
             }}
-            onDelete={() =>
-              updateActiveColors(active.color.filter((_, j) => j !== i))
-            }
+            onDelete={() => {
+              updateActiveColors(active.color.filter((_, j) => j !== i));
+              toast("Color deleted", hex);
+            }}
           />
         ))}
 
@@ -186,16 +188,12 @@ export default function HomePage() {
         </button>
       </div>
 
-      <p className="fixed bottom-4 left-6 text-xs text-white/30">
-        Active: {active.name} • {active.color.length} colors
-      </p>
-
       {showModal && (
         <AddPaletteModal
           onClose={closeModal}
           onSave={handleSave}
-          palette={editingPalette} // <-- modal knows EDIT vs CREATE
-          initialFocus={editField} // <-- modal focuses name/desc/tags/source
+          palette={editingPalette}
+          initialFocus={editField}
         />
       )}
 
@@ -203,7 +201,7 @@ export default function HomePage() {
         <AddColorModal
           onClose={() => setShowColorModal(false)}
           onAdd={(hex) => {
-            updateActiveColors([...active.color, hex]);
+            addToCurrent(hex);
             setShowColorModal(false);
           }}
         />

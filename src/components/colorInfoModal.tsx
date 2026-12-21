@@ -9,6 +9,7 @@ import {
   wavelengthFromHue,
   colorScales,
 } from "../lib/colors";
+import { toast } from "./Toast";
 
 type Props = {
   hex: string;
@@ -66,6 +67,7 @@ export default function ColorInfoModal({
   const [copied, setCopied] = useState<string | null>(null);
   const copy = async (label: string, value: string) => {
     await navigator.clipboard.writeText(value);
+    if (label === "menu") toast("Color copied", hex);
     setCopied(label);
     setTimeout(() => setCopied(null), 1000);
   };

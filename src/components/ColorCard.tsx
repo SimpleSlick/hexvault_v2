@@ -4,6 +4,7 @@ import { parseColor, hexToRgb, isBrightColor } from "../lib/colors";
 import ColorPickerPopover from "./ColorPickerPopOver";
 import { Pipette, Copy, Check } from "lucide-react";
 import ColorInfoModal from "./colorInfoModal";
+import { toast } from "./Toast";
 
 type Props = {
   hex: string;
@@ -39,6 +40,7 @@ export default function ColorCard({
 
   const doCopy = async () => {
     await navigator.clipboard.writeText(hex);
+    toast("Color copied", hex);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
