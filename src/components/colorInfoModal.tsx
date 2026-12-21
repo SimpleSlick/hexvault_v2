@@ -1,10 +1,6 @@
-import { useState } from "react";
-import { Copy, X, Check } from "lucide-react";
+import { useRef, useState } from "react";
+import { Copy, X, Check, Plus, Layers, Info } from "lucide-react";
 import {
-  hexToOklab,
-  okLabToHex,
-  mixOklab,
-  rotateHue,
   hexToRgb,
   toLab,
   toHslHsv,
@@ -14,19 +10,33 @@ import {
   colorScales,
 } from "../lib/colors";
 
-type Props = { hex: string; onClose: () => void };
-type Lab = [number, number, number];
+type Props = {
+  hex: string;
+  onClose: () => void;
+  onAddToCurrent?: (hex: string) => void;
+  onAddToNewPalette?: (hex: string) => void;
+};
 
-export default function ColorInfoModal({ hex, onClose }: Props) {
-  const n = parseInt(hex.slice(1), 16);
+export default function ColorInfoModal({
+  hex: initialHex,
+  onClose,
+  onAddToCurrent,
+  onAddToNewPalette,
+}: Props) {
+  const [hex, setHex] = useState(initialHex);
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    color: string;
+  } | null>(null);
+  const clickTimer = useRef<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   const { r, g, b } = hexToRgb(hex);
   const { hsv, hsl, hue } = toHslHsv(r, g, b);
   const lab = toLab(r, g, b);
-
   const cmyk = toCmyk(r, g, b);
-
   const lum = luminance(hex);
-
   const wave = wavelengthFromHue(hue);
   const freq = wave ? 299792458 / (wave * 1e-9) / 1e12 : null;
 
@@ -59,15 +69,6 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
     setCopied(label);
     setTimeout(() => setCopied(null), 1000);
   };
-
-  const steps = [0.85, 0.7, 0.55, 0.4, 0.25, 0.1];
-  const base = hexToOklab(hex);
-
-  const equidistant = (count: number) =>
-    Array.from({ length: count }, (_, i) =>
-      i === 0 ? hex.toUpperCase() : rotateHue(base, (360 / count) * i),
-    );
-
   const scales = colorScales(hex);
 
   return (
@@ -81,6 +82,7 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
       }}
     >
       <div
+        ref={scrollRef}
         className="w-full max-w-xs overflow-y-auto rounded-2xl p-5 text-white"
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -102,7 +104,6 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
               border: "1px solid rgba(255,255,255,0.25)",
             }}
           />
-
           <button
             onClick={onClose}
             className="ml-2 shrink-0 rounded-full border border-white/15 bg-white/[0.07] p-1.5 text-white/70 hover:bg-white/[0.14]"
@@ -115,7 +116,7 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
           {hex.toUpperCase()}
         </p>
         <p className="mt-0.5 text-white/50" style={{ fontSize: 11 }}>
-          Click any row to copy
+          Click row to copy • Click color for options • Double-click adds it
         </p>
 
         <div className="mt-4 space-y-1">
@@ -165,7 +166,6 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
               <p className="mb-1.5 text-white/70" style={{ fontSize: 13 }}>
                 {section.label}
               </p>
-
               <div
                 className="grid gap-1.5"
                 style={{ gridTemplateColumns: `repeat(${section.count}, 1fr)` }}
@@ -176,9 +176,26 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
                     <button
                       key={i}
                       title={color ?? ""}
-                      onClick={() =>
-                        color && copy(`${section.label}-${i}`, color)
-                      }
+                      onClick={(e) => {
+                        if (!color) return;
+                        const { clientX, clientY } = e;
+                        clickTimer.current = window.setTimeout(
+                          () => setMenu({ x: clientX, y: clientY, color }),
+                          220,
+                        );
+                      }}
+                      onDoubleClick={() => {
+                        if (!color) return;
+                        if (clickTimer.current)
+                          clearTimeout(clickTimer.current);
+                        setMenu(null);
+                        onAddToCurrent?.(color);
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        if (color)
+                          setMenu({ x: e.clientX, y: e.clientY, color });
+                      }}
                       className="rounded-lg transition hover:scale-[1.04]"
                       style={{
                         height: section.count === 6 ? 38 : 44,
@@ -202,6 +219,91 @@ export default function ColorInfoModal({ hex, onClose }: Props) {
           Close
         </button>
       </div>
+
+      {menu && (
+        <>
+          <div
+            className="fixed inset-0 z-[60]"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenu(null);
+            }}
+          />
+          <div
+            className="fixed z-[61] overflow-hidden rounded-xl p-1.5"
+            style={{
+              left: Math.min(menu.x, window.innerWidth - 270),
+              top: Math.min(menu.y, window.innerHeight - 240),
+              width: 260,
+              background: "rgba(18,18,22,0.72)",
+              backdropFilter: "blur(32px) saturate(180%)",
+              WebkitBackdropFilter: "blur(32px) saturate(180%)",
+              border: "1px solid rgba(255,255,255,0.18)",
+              boxShadow:
+                "0 16px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.15)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 px-3 py-2">
+              <span
+                className="h-5 w-5 rounded-md"
+                style={{
+                  background: menu.color,
+                  border: "1px solid rgba(255,255,255,0.35)",
+                }}
+              />
+              <span
+                className="font-mono font-bold text-white"
+                style={{ fontSize: 13 }}
+              >
+                {menu.color}
+              </span>
+              {copied === "menu" && (
+                <Check size={13} className="text-emerald-400" />
+              )}
+            </div>
+            <div className="mx-2 my-1 h-px bg-white/10" />
+            {[
+              {
+                label: "Add to current palette",
+                Icon: Plus,
+                fn: () => onAddToCurrent?.(menu.color),
+              },
+              {
+                label: "Add to new palette",
+                Icon: Layers,
+                fn: () => onAddToNewPalette?.(menu.color),
+              },
+              {
+                label: "Copy color value",
+                Icon: Copy,
+                fn: () => copy("menu", menu.color),
+              },
+              {
+                label: "More info",
+                Icon: Info,
+                fn: () => {
+                  setHex(menu.color);
+                  scrollRef.current?.scrollTo({ top: 0 });
+                },
+              },
+            ].map(({ label, Icon, fn }) => (
+              <button
+                key={label}
+                onClick={() => {
+                  fn();
+                  setMenu(null);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-white/90 transition hover:bg-white/10 hover:text-white"
+                style={{ fontSize: 13 }}
+              >
+                <Icon size={15} className="shrink-0 text-white/60" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

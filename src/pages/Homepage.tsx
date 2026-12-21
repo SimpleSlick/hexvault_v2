@@ -84,6 +84,21 @@ export default function HomePage() {
     setEditingPalette(null);
   };
 
+  const addToCurrent = (hex: string) =>
+    updateActiveColors([...active.color, hex]);
+
+  const addToNewPalette = (hex: string) => {
+    const p: Palette = {
+      id: Date.now(),
+      name: "Untitled",
+      description: "",
+      color: [hex],
+      tags: [],
+      source: "",
+    };
+    setPalettes((prev) => [p, ...prev]);
+  };
+
   if (!active) return null;
 
   return (
@@ -128,6 +143,8 @@ export default function HomePage() {
           <ColorCard
             key={i}
             hex={hex}
+            onAddToCurrent={addToCurrent}
+            onAddToNewPalette={addToNewPalette}
             onChange={(next) => {
               const nextColors = [...active.color];
               nextColors[i] = next;

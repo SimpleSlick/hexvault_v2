@@ -9,9 +9,17 @@ type Props = {
   hex: string;
   onChange: (next: string) => void;
   onDelete: () => void;
+  onAddToCurrent?: (hex: string) => void;
+  onAddToNewPalette?: (hex: string) => void;
 };
 
-export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
+export default function ColorCard({
+  hex: rawHex,
+  onChange,
+  onDelete,
+  onAddToCurrent,
+  onAddToNewPalette,
+}: Props) {
   const hex = parseColor(rawHex)?.hex ?? "#808080";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(hex);
@@ -210,7 +218,12 @@ export default function ColorCard({ hex: rawHex, onChange, onDelete }: Props) {
 
       {/* MORE INFO */}
       {showInfo && (
-        <ColorInfoModal hex={hex} onClose={() => setShowInfo(false)} />
+        <ColorInfoModal
+          hex={hex}
+          onClose={() => setShowInfo(false)}
+          onAddToCurrent={onAddToCurrent}
+          onAddToNewPalette={onAddToNewPalette}
+        />
       )}
     </>
   );
