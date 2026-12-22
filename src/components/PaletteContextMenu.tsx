@@ -1,11 +1,22 @@
-import { useEffect } from "react";
-import { Type, AlignLeft, Tags, Link2, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Type,
+  AlignLeft,
+  Tags,
+  Link2,
+  Trash2,
+  FileDown,
+  ChevronRight,
+} from "lucide-react";
+import { FORMATS, download } from "../lib/export";
+import { toast } from "./Toast";
 
 export type EditField = "name" | "description" | "tags" | "source";
 
 type Props = {
   x: number;
   y: number;
+  palette: { name: string; color: string[] };
   onClose: () => void;
   onPick: (field: EditField) => void;
   onDelete: () => void;
@@ -13,7 +24,12 @@ type Props = {
 
 const ITEMS: { label: string; field: EditField; hint: string; Icon: any }[] = [
   { label: "Edit palette name", field: "name", hint: "Name", Icon: Type },
-  { label: "Edit description", field: "description", hint: "Description", Icon: AlignLeft },
+  {
+    label: "Edit description",
+    field: "description",
+    hint: "Description",
+    Icon: AlignLeft,
+  },
   { label: "Edit tags", field: "tags", hint: "Tags", Icon: Tags },
   { label: "Edit source", field: "source", hint: "Source", Icon: Link2 },
 ];
@@ -21,10 +37,13 @@ const ITEMS: { label: string; field: EditField; hint: string; Icon: any }[] = [
 export default function PaletteContextMenu({
   x,
   y,
+  palette,
   onClose,
   onPick,
   onDelete,
 }: Props) {
+  const [showExport, setShowExport] = useState(false);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onClick = () => onClose();
@@ -37,13 +56,13 @@ export default function PaletteContextMenu({
   }, [onClose]);
 
   const left = Math.min(x, window.innerWidth - 270);
-  const top = Math.min(y, window.innerHeight - 260);
+  const top = Math.min(y, window.innerHeight - 320);
 
   return (
     <div
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-50 overflow-hidden rounded-xl p-1.5"
+      className="fixed z-50 rounded-xl p-1.5"
       style={{
         left,
         top,
@@ -73,6 +92,54 @@ export default function PaletteContextMenu({
           </span>
         </button>
       ))}
+      <div
+        className="relative"
+        onMouseEnter={() => setShowExport(true)}
+        onMouseLeave={() => setShowExport(false)}
+      >
+        <button
+          onClick={() => setShowExport((v) => !v)}
+          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-white/90 transition hover:bg-white/10 hover:text-white"
+          style={{ fontSize: 13 }}
+        >
+          <FileDown size={15} className="shrink-0 text-white/60" />
+          <span className="flex-1">Export file</span>
+          <ChevronRight size={14} className="text-white/40" />
+        </button>
+
+        {showExport && (
+          <div
+            className="absolute bottom-0 grid grid-cols-2 gap-0.5 rounded-xl p-1.5"
+            style={{
+              width: 200,
+              ...(left + 260 + 206 > window.innerWidth
+                ? { right: "calc(100% + 6px)" }
+                : { left: "calc(100% + 6px)" }),
+              background: "rgba(18,18,22,0.72)",
+              backdropFilter: "blur(32px) saturate(180%)",
+              WebkitBackdropFilter: "blur(32px) saturate(180%)",
+              border: "1px solid rgba(255,255,255,0.18)",
+              boxShadow:
+                "0 16px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.15)",
+            }}
+          >
+            {FORMATS.map((f) => (
+              <button
+                key={f}
+                onClick={() => {
+                  download(palette, f);
+                  toast("File exported", "." + f);
+                  onClose();
+                }}
+                className="rounded-lg px-3 py-2 text-left font-mono uppercase text-white/85 transition hover:bg-white/10 hover:text-white"
+                style={{ fontSize: 12 }}
+              >
+                .{f}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="mx-2 my-1 h-px bg-white/10" />
 

@@ -139,6 +139,7 @@ export default function PaletteCard({
         <PaletteContextMenu
           x={menu.x}
           y={menu.y}
+          palette={{ name, color: colors }}
           onClose={() => setMenu(null)}
           onPick={onEdit}
           onDelete={onDelete}

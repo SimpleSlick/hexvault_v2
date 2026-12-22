@@ -4,7 +4,9 @@ import ColorCard from "../components/ColorCard";
 import AddPaletteModal, {
   type NewPalette,
 } from "../components/AddPaletteModal";
-import type { EditField } from "../components/PaletteContextMenu";
+import PaletteContextMenu, {
+  type EditField,
+} from "../components/PaletteContextMenu";
 import AddColorModal from "../components/AddColorModal";
 import Toast, { toast } from "../components/Toast";
 
@@ -43,6 +45,9 @@ export default function HomePage() {
   const [editingPalette, setEditingPalette] = useState<Palette | null>(null);
   const [editField, setEditField] = useState<EditField>("name");
   const [showColorModal, setShowColorModal] = useState(false);
+  const [pageMenu, setPageMenu] = useState<{ x: number; y: number } | null>(
+    null,
+  );
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
@@ -103,7 +108,13 @@ export default function HomePage() {
   if (!active) return null;
 
   return (
-    <div className="min-h-screen px-6 py-6 text-white">
+    <div
+      className="min-h-screen px-6 py-6 text-white"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setPageMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <Toast />
 
       {/* TOP STRIP */}
@@ -206,6 +217,17 @@ export default function HomePage() {
           }}
         />
       )}
+
+      {pageMenu && (
+  <PaletteContextMenu
+    x={pageMenu.x}
+    y={pageMenu.y}
+    palette={active}
+    onClose={() => setPageMenu(null)}
+    onPick={(field) => { setEditingPalette(active); setEditField(field); setShowModal(true); }}
+    onDelete={() => deletePalette(active.id)}
+  />
+)}
     </div>
   );
 }
