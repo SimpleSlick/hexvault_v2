@@ -10,7 +10,7 @@ const text: Record<string, (p: ExportPalette) => string> = {
     ":root {" +
     NL +
     p.color
-      .map((c, i) => "  --" + slug(p.name) + "-" + (i + 1) + ": " + c + ";")
+      .map((c, i) => "  --color" + (i + 1) + ": " + c + ";")
       .join(NL) +
     NL +
     "}",
@@ -142,38 +142,14 @@ function ase(p: ExportPalette) {
   return new Uint8Array(chunks).buffer;
 }
 
-export const formats = [
-  "css",
-  "json",
-  "txt",
-  "xml",
-  "csv",
-  "yaml",
-  "toml",
-  "gpl",
-  "svg",
-  "aco",
-  "ase",
-  "act",
-] as const;
-export type Format = (typeof formats)[number];
+export const FORMATS = ["css", "json", "txt", "xml", "csv", "yaml", "toml", "gpl", "svg", "aco", "ase", "act"] as const;
+export type Format = (typeof FORMATS)[number];
 export const preview = (p: ExportPalette, f: Format) => text[f]?.(p) ?? null;
 
-export function download(p: ExportPalette, f: Format) {
-  const data =
-    f === "aco"
-      ? aco(p)
-      : f === "ase"
-        ? ase(p)
-        : f === "act"
-          ? act(p)
-          : text[f](p);
-  const url = URL.createObjectURL(
-    new Blob([data as BlobPart], { type: "application/octet-stream" }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${slug(p.name)}.${f}`;
-  a.click();
+export function download(p: ExportPalette, f: Format){
+     const data = f === "aco" ? aco(p) : f === "ase" ? ase(p) : f === "act" ? act(p) : text[f](p);
+     const url = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/octet-stream" }));
+     const a = document.createElement("a");
+       a.href = url; a.download = `${slug(p.name)}.${f}`; a.click();
   URL.revokeObjectURL(url);
 }
