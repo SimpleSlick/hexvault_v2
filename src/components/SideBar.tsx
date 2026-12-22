@@ -9,6 +9,7 @@ import {
   Hexagon,
   MoreVertical,
   Crown,
+  FileDown,
 } from "lucide-react";
 import { RECENT_PALETTES, NAV_ITEMS, type NavId } from "../data/mock";
 import { useState } from "react";
@@ -25,6 +26,7 @@ const ICONS: Record<string, any> = {
   search: Search,
   collections: Layers,
   saved: Bookmark,
+  export: FileDown
 };
 
 export default function SideBar({
@@ -212,7 +214,7 @@ export default function SideBar({
           <div
             className="fixed z-[71] overflow-hidden rounded-xl p-1.5"
             style={{
-              left: menu.x,
+              left: menu.x - 210,
               bottom: window.innerHeight - menu.y + 8,
               width: 210,
               background: "rgba(52,52,62,0.42)",
