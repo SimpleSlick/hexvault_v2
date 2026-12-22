@@ -8,7 +8,7 @@ import {
   PanelLeft,
   Hexagon,
   MoreVertical,
-  Crown
+  Crown,
 } from "lucide-react";
 import { RECENT_PALETTES, NAV_ITEMS, type NavId } from "../data/mock";
 import { useState } from "react";
@@ -41,16 +41,28 @@ export default function SideBar({
 
   return (
     <aside
-      className={`h-screen shrink-0 flex flex-col bg-zinc-950 border-r border-white/5 overflow-hidden ${
+      className={`relative z-20 flex h-screen shrink-0 flex-col overflow-hidden ${
         collapsed ? "w-14" : "w-60"
       }`}
-      style={{ transition: "width 380ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+      style={{
+        transition: "width 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+        background:
+          "linear-gradient(180deg, rgba(52,52,62,0.42) 0%, rgba(32,32,40,0.38) 100%)",
+        backdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+        WebkitBackdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+        borderRight: "1px solid rgba(255,255,255,0.14)",
+        boxShadow:
+          "inset 0 1px 0 rgba(255,255,255,0.18), 12px 0 32px rgba(0,0,0,0.25)",
+      }}
     >
       {/* Header */}
       <div className="flex items-center h-14 px-3 shrink-0">
         <button onClick={onToggle} className="flex items-center gap-2 min-w-0">
           <span className="relative grid place-items-center w-8 h-8 shrink-0">
-            <Hexagon className="w-8 h-8 text-violet-500 fill-violet-500/20" strokeWidth={1.5} />
+            <Hexagon
+              className="w-8 h-8 text-violet-500 fill-violet-500/20"
+              strokeWidth={1.5}
+            />
             <span className="absolute text-xs font-bold text-white">H</span>
           </span>
           <span
@@ -66,7 +78,9 @@ export default function SideBar({
           onClick={onToggle}
           style={labelStyle}
           className={`ml-auto text-zinc-500 hover:text-white hover:bg-white/10 rounded-md shrink-0 overflow-hidden transition-[width,opacity] duration-200 ${
-            collapsed ? "w-0 opacity-0" : "w-7 h-7 grid place-items-center opacity-100"
+            collapsed
+              ? "w-0 opacity-0"
+              : "w-7 h-7 grid place-items-center opacity-100"
           }`}
         >
           <PanelLeft className="w-4 h-4" />
@@ -110,7 +124,9 @@ export default function SideBar({
         }`}
         style={{ transitionDelay: labelDelay }}
       >
-        <p className="px-3 pb-2 text-xs text-zinc-500 font-medium whitespace-nowrap">History</p>
+        <p className="px-3 pb-2 text-xs text-zinc-500 font-medium whitespace-nowrap">
+          History
+        </p>
         <div className="flex flex-col gap-0.5 overflow-y-auto">
           {RECENT_PALETTES.map((p) => (
             <button
@@ -119,10 +135,16 @@ export default function SideBar({
             >
               <span className="flex -space-x-1 shrink-0">
                 {p.colors.slice(0, 3).map((c) => (
-                  <span key={c} className="w-3.5 h-3.5 rounded-full border border-black/40" style={{ background: c }} />
+                  <span
+                    key={c}
+                    className="w-3.5 h-3.5 rounded-full border border-black/40"
+                    style={{ background: c }}
+                  />
                 ))}
               </span>
-              <span className="text-sm text-zinc-300 truncate whitespace-nowrap">{p.name}</span>
+              <span className="text-sm text-zinc-300 truncate whitespace-nowrap">
+                {p.name}
+              </span>
             </button>
           ))}
         </div>
@@ -132,7 +154,9 @@ export default function SideBar({
       <div className="shrink-0 border-t border-white/5">
         <div
           className={`flex px-3 py-2.5 ${
-            collapsed ? "flex-col items-center gap-1.5" : "flex-row items-center gap-2.5"
+            collapsed
+              ? "flex-col items-center gap-1.5"
+              : "flex-row items-center gap-2.5"
           }`}
         >
           <button className="flex min-w-0 items-center gap-2.5">
@@ -145,8 +169,12 @@ export default function SideBar({
                 collapsed ? "w-0 opacity-0" : "w-32 opacity-100"
               }`}
             >
-              <span className="block truncate text-left text-sm font-medium">BûNñY</span>
-              <span className="block truncate text-left text-xs text-zinc-500">blexed@hexvault.dev</span>
+              <span className="block truncate text-left text-sm font-medium">
+                BûNñY
+              </span>
+              <span className="block truncate text-left text-xs text-zinc-500">
+                blexed@hexvault.dev
+              </span>
             </span>
           </button>
 
@@ -176,9 +204,11 @@ export default function SideBar({
               width: 210,
               background: "rgba(52,52,62,0.42)",
               backdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
-              WebkitBackdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+              WebkitBackdropFilter:
+                "blur(32px) saturate(180%) brightness(1.05)",
               border: "1px solid rgba(255,255,255,0.22)",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.28), 0 16px 40px rgba(0,0,0,0.5)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.28), 0 16px 40px rgba(0,0,0,0.5)",
             }}
           >
             {[

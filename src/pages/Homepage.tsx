@@ -103,7 +103,7 @@ export default function HomePage() {
   if (!active) return null;
 
   return (
-    <div className="min-h-screen bg-[#141417] px-6 py-6 text-white">
+    <div className="min-h-screen px-6 py-6 text-white">
       <Toast />
 
       {/* TOP STRIP */}
