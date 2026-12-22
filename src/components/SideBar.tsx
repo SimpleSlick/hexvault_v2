@@ -97,11 +97,24 @@ export default function SideBar({
               key={item.id}
               onClick={() => onNavigate(item.id)}
               title={item.label}
-              className={`flex items-center h-10 rounded-xl text-sm shrink-0 px-3 transition-colors duration-200 ${
+              className={`flex h-10 shrink-0 items-center rounded-xl px-3 text-sm transition-all duration-200 ${
                 isActive
-                  ? "bg-violet-700 text-white"
-                  : "text-zinc-300 hover:bg-white/5 hover:text-white"
+                  ? "text-white"
+                  : "text-zinc-300 hover:bg-white/[0.07] hover:text-white"
               }`}
+              style={
+                isActive
+                  ? {
+                      background:
+                        "linear-gradient(135deg, rgba(139,92,246,0.55), rgba(109,40,217,0.38))",
+                      backdropFilter: "blur(20px) saturate(180%)",
+                      WebkitBackdropFilter: "blur(20px) saturate(180%)",
+                      border: "1px solid rgba(255,255,255,0.28)",
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 24px rgba(124,58,237,0.35)",
+                    }
+                  : { border: "1px solid transparent" }
+              }
             >
               <Icon className="w-5 h-5 shrink-0" />
               <span
