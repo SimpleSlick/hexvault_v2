@@ -4,13 +4,15 @@ export const IMAGE_TEMPLATES = [
   { id: "capsule", label: "Capsule" },
   { id: "panels", label: "Panels" },
   { id: "strips", label: "Strips" },
+  { id: "swap", label: "Swap" },
 ] as const;
 
-const SIZES: Record<ImageTemplate, [number, number]>= {
-    capsule: [1000, 1350],
+const SIZES: Record<ImageTemplate, [number, number]> = {
+  capsule: [1000, 1350],
   panels: [1000, 1080],
   strips: [1600, 900],
-}
+  swap: [1080, 1080]
+};
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
 
@@ -24,6 +26,9 @@ const luminance = (hex: string) => {
   const [r, g, b] = rgb(hex);
   return r * 0.299 + g * 0.587 + b * 0.114;
 };
+
+const contrast = (a: string, b: string) => 
+  Math.abs(luminance(a) - luminance(b));
 
 function waterMark(
   ctx: CanvasRenderingContext2D,
@@ -186,6 +191,54 @@ function strips(ctx: CanvasRenderingContext2D, p: Palettes) {
   waterMark(ctx, p.color[p.color.length - 1], w, h, "top-right");
 }
 
+function bestCycle(colors: string[]): string[] {
+  if (colors.length <= 2) return colors;
+  let best = colors;
+  let bestScore = -1;
+
+  const permute = (rest: string[], cur: string[]) => {
+    if (!rest.length) {
+      const score = Math.min(
+        ...cur.map((c, i) => contrast(c, cur[(i + 1) % cur.length])),
+      );
+      if (score > bestScore) {
+        bestScore = score;
+        best = cur;
+      }
+      return;
+    }
+    rest.forEach((c, i) =>
+      permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...cur, c]),
+    );
+  };
+
+  // fix first color, only permute rest (rotations are same cycle)
+  permute(colors.slice(1), [colors[0]]);
+  return best;
+}
+
+function swap(ctx: CanvasRenderingContext2D, p: Palettes){
+  const w = 1080;
+  const h = 1080;
+
+  const bands = bestCycle(p.color);
+  const n = bands.length;
+  const bandH = h / n;
+
+  bands.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(0, i * bandH, w, bandH + 1);
+
+    const textColor = bands[(i - 1 + n) % n];
+    ctx.fillStyle = textColor;
+    ctx.font = "800 " + Math.min(92, bandH * 0.42) + "px Inter, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(c.toUpperCase(), w / 2, i * bandH + bandH / 2 + Math.min(92, bandH * 0.42) * 0.36);
+  })
+
+  return waterMark(ctx, bands[n - 1], w, h);
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes) => void
@@ -193,6 +246,7 @@ const draw: Record<
   capsule,
   panels,
   strips,
+  swap
 };
 
 export function downloadImage(p: Palettes, template: ImageTemplate) {
