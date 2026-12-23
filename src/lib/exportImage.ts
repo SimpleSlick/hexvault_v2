@@ -5,19 +5,18 @@ export const IMAGE_TEMPLATES = [
   { id: "panels", label: "Panels" },
   { id: "strips", label: "Strips" },
   { id: "swap", label: "Swap" },
+  { id: "triangle", label: "Triangle" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
   capsule: [1000, 1350],
   panels: [1000, 1080],
   strips: [1600, 900],
-  swap: [1080, 1080]
+  swap: [1080, 1080],
+  triangle: [1080, 1350],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
-
-const W = 1000;
-const H = 1350;
 
 const rgb = (hex: string) =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -27,14 +26,14 @@ const luminance = (hex: string) => {
   return r * 0.299 + g * 0.587 + b * 0.114;
 };
 
-const contrast = (a: string, b: string) => 
+const contrast = (a: string, b: string) =>
   Math.abs(luminance(a) - luminance(b));
 
 function waterMark(
   ctx: CanvasRenderingContext2D,
   bottomColor: string,
-  w = W,
-  h = H,
+  w: number,
+  h: number,
   corner: "bottom-right" | "top-right" = "bottom-right",
 ) {
   const x = w - 56;
@@ -69,21 +68,26 @@ function waterMark(
   ctx.restore();
 }
 
-function capsule(ctx: CanvasRenderingContext2D, p: Palettes) {
+function capsule(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
   const sorted = [...p.color].sort((a, b) => luminance(a) - luminance(b));
   const n = sorted.length;
 
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
   [...sorted].reverse().forEach((c, i) => {
     bg.addColorStop(n === 1 ? 0 : i / (n - 1), c);
   });
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, w, h);
 
   // CAPSULES: darkest top -> lightest bottom, overlapping stack
   const cardW = 640;
   const cardH = 196;
-  const x = (W - cardW) / 2;
+  const x = (w - cardW) / 2;
   const top = 248;
   const bottom = 1140;
   // step shrinks if many colors, so stack always fits
@@ -110,26 +114,30 @@ function capsule(ctx: CanvasRenderingContext2D, p: Palettes) {
     ctx.fillText(c.toUpperCase(), x + 58, y + 52);
   });
 
-  waterMark(ctx, sorted[0]);
+  waterMark(ctx, sorted[0], w, h);
 }
 
-function panels(ctx: CanvasRenderingContext2D, p: Palettes) {
-  const h = 1080;
+function panels(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
   const sorted = [...p.color].sort((a, b) => luminance(a) - luminance(b));
   const n = sorted.length;
 
-  const bg = ctx.createLinearGradient(0, 0, W, 0);
+  const bg = ctx.createLinearGradient(0, 0, w, 0);
   [...sorted].reverse().forEach((c, i) => {
     bg.addColorStop(n === 1 ? 0 : i / (n - 1), c);
   });
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, h);
+  ctx.fillRect(0, 0, w, h);
 
   const cardW = 210;
   const cardH = 620;
   const y = 105;
   const left = 105;
-  const right = W - 105;
+  const right = w - 105;
 
   const step = n === 1 ? 0 : (right - left - cardW) / (n - 1);
 
@@ -149,7 +157,7 @@ function panels(ctx: CanvasRenderingContext2D, p: Palettes) {
   const cy = 925;
   sorted.forEach((c, i) => {
     const cx =
-      n === 1 ? W / 2 : left + r + (i * (right - left - r * 2)) / (n - 1);
+      n === 1 ? w / 2 : left + r + (i * (right - left - r * 2)) / (n - 1);
 
     ctx.save();
     ctx.shadowColor = "rgba(0, 0, 0, 0.30)";
@@ -168,12 +176,15 @@ function panels(ctx: CanvasRenderingContext2D, p: Palettes) {
     ctx.fillText(c.toUpperCase(), cx, cy + 7);
   });
 
-  waterMark(ctx, sorted[0], W, h);
+  waterMark(ctx, sorted[0], w, h);
 }
 
-function strips(ctx: CanvasRenderingContext2D, p: Palettes) {
-  const w = 1600;
-  const h = 900;
+function strips(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
   const stripW = w / p.color.length;
 
   // original order
@@ -217,10 +228,12 @@ function bestCycle(colors: string[]): string[] {
   return best;
 }
 
-function swap(ctx: CanvasRenderingContext2D, p: Palettes){
-  const w = 1080;
-  const h = 1080;
-
+function swap(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
   const bands = bestCycle(p.color);
   const n = bands.length;
   const bandH = h / n;
@@ -231,25 +244,78 @@ function swap(ctx: CanvasRenderingContext2D, p: Palettes){
 
     const textColor = bands[(i - 1 + n) % n];
     ctx.fillStyle = textColor;
-    ctx.font = "800 " + Math.min(92, bandH * 0.42) + "px Inter, Arial, sans-serif";
+    ctx.font =
+      "800 " + Math.min(92, bandH * 0.42) + "px Inter, Arial, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(c.toUpperCase(), w / 2, i * bandH + bandH / 2 + Math.min(92, bandH * 0.42) * 0.36);
-  })
+    ctx.fillText(
+      c.toUpperCase(),
+      w / 2,
+      i * bandH + bandH / 2 + Math.min(92, bandH * 0.42) * 0.36,
+    );
+  });
 
   return waterMark(ctx, bands[n - 1], w, h);
 }
 
+function triangle(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const sorted = [...p.color].sort((a, b) => luminance(a) - luminance(b));
+  const n = sorted.length;
+  const layerH = h / n;
+  const offset = layerH * 0.55; // how steep the diagonal is
+
+  // boundary i sits between band i-1 and i, direction flips each time
+  const boundary = (i: number) => {
+    if (i === 0) return { left: 0, right: 0 };
+    if (i === n) return { left: h, right: h };
+    const y = i * layerH;
+    return i % 2 === 1
+      ? { left: y - offset, right: y + offset } // slopes down
+      : { left: y + offset, right: y - offset }; // slopes up
+  };
+
+  sorted.forEach((c, i) => {
+    const top = boundary(i);
+    const bottom = boundary(i + 1);
+
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(0, top.left);
+    ctx.lineTo(w, top.right);
+    ctx.lineTo(w, bottom.right);
+    ctx.lineTo(0, bottom.left);
+    ctx.closePath();
+    ctx.fill();
+
+    const tx = i % 2 === 0 ? w * 0.62 : w * 0.30;
+    const ty = i * layerH + layerH / 2;
+
+    ctx.fillStyle = luminance(c) > 150 ? "#111111" : "#FAFAFA";
+    ctx.font = "700 64px 'Space Grotesk', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(c.toUpperCase(), tx, ty + 22);
+  });
+
+  waterMark(ctx, sorted[n - 1], w, h);
+}
+
 const draw: Record<
   ImageTemplate,
-  (ctx: CanvasRenderingContext2D, p: Palettes) => void
+  (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
 > = {
   capsule,
   panels,
   strips,
-  swap
+  swap,
+  triangle,
 };
 
-export function downloadImage(p: Palettes, template: ImageTemplate) {
+export async function downloadImage(p: Palettes, template: ImageTemplate) {
+  await document.fonts.load("700 64px 'Space Grotesk'");
   const canvas = document.createElement("canvas");
   const [width, height] = SIZES[template];
   canvas.width = width;
@@ -257,7 +323,7 @@ export function downloadImage(p: Palettes, template: ImageTemplate) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  draw[template](ctx, p);
+  draw[template](ctx, p, width, height);
   canvas.toBlob((blob) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
