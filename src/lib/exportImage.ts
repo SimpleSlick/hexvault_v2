@@ -1,6 +1,9 @@
 type Palettes = { name: string; color: string[] };
 
-export const IMAGE_TEMPLATES = [{ id: "capsule", label: "Capsule" }] as const;
+export const IMAGE_TEMPLATES = [
+  { id: "capsule", label: "Capsule" },
+  { id: "panels", label: "PanelS" },
+] as const;
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
 
@@ -15,9 +18,14 @@ const luminance = (hex: string) => {
   return r * 0.299 + g * 0.587 + b * 0.114;
 };
 
-function waterMark(ctx: CanvasRenderingContext2D, bottomColor: string) {
-  const x = W - 56;
-  const y = H - 52; // bottom right
+function waterMark(
+  ctx: CanvasRenderingContext2D,
+  bottomColor: string,
+  w = W,
+  h = H,
+) {
+  const x = w - 56;
+  const y = h - 52; // bottom right
 
   const light = luminance(bottomColor) > 150;
 
@@ -93,25 +101,91 @@ function capsule(ctx: CanvasRenderingContext2D, p: Palettes) {
   waterMark(ctx, sorted[0]);
 }
 
-const draw: Record<ImageTemplate, (ctx: CanvasRenderingContext2D, p: Palettes) => void> = {
-    capsule
+function panels(ctx: CanvasRenderingContext2D, p: Palettes) {
+  const h = 1080;
+  const sorted = [...p.color].sort((a, b) => luminance(a) - luminance(b));
+  const n = sorted.length;
+
+  const bg = ctx.createLinearGradient(0, 0, W, 0);
+  [...sorted].reverse().forEach((c, i) => {
+    bg.addColorStop(n === 1 ? 0 : i / (n - 1), c);
+  });
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, h);
+
+  const cardW = 210;
+  const cardH = 620;
+  const y = 105;
+  const left = 105;
+  const right = W - 105;
+
+  const step = n === 1 ? 0 : (right - left - cardW) / (n - 1);
+
+  sorted.forEach((c, i) => {
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.30)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetX = 8;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.roundRect(left + i * step, y, cardW, cardH, 36);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  const r = 62;
+  const cy = 925;
+  sorted.forEach((c, i) => {
+    const cx =
+      n === 1 ? W / 2 : left + r + (i * (right - left - r * 2)) / (n - 1);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.30)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle =
+      luminance(c) > 185 ? "rgba(0,0,0,0.60)" : "rgba(255,255,255,0.92)";
+    ctx.font = "600 20px Inter, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(c.toUpperCase(), cx, cy + 7);
+  });
+
+  waterMark(ctx, sorted[0], W, h);
+}
+
+const draw: Record<
+  ImageTemplate,
+  (ctx: CanvasRenderingContext2D, p: Palettes) => void
+> = {
+  capsule,
+  panels,
 };
 
 export function downloadImage(p: Palettes, template: ImageTemplate) {
-    const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    if(!ctx) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
 
-    draw[template](ctx, p);
-    canvas.toBlob((blob) => {
-        if(!blob) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + template + ".png";
-        a.click();
-        URL.revokeObjectURL(url);
-    }, "image/png");
+  draw[template](ctx, p);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download =
+      p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") +
+      "-" +
+      template +
+      ".png";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, "image/png");
 }
