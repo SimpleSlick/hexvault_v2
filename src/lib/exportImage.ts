@@ -2,8 +2,15 @@ type Palettes = { name: string; color: string[] };
 
 export const IMAGE_TEMPLATES = [
   { id: "capsule", label: "Capsule" },
-  { id: "panels", label: "PanelS" },
+  { id: "panels", label: "Panels" },
+  { id: "strips", label: "Strips" },
 ] as const;
+
+const SIZES: Record<ImageTemplate, [number, number]>= {
+    capsule: [1000, 1350],
+  panels: [1000, 1080],
+  strips: [1600, 900],
+}
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
 
@@ -23,10 +30,10 @@ function waterMark(
   bottomColor: string,
   w = W,
   h = H,
+  corner: "bottom-right" | "top-right" = "bottom-right",
 ) {
   const x = w - 56;
-  const y = h - 52; // bottom right
-
+  const y = corner === "top-right" ? 64 : h - 52;
   const light = luminance(bottomColor) > 150;
 
   ctx.save();
@@ -159,18 +166,40 @@ function panels(ctx: CanvasRenderingContext2D, p: Palettes) {
   waterMark(ctx, sorted[0], W, h);
 }
 
+function strips(ctx: CanvasRenderingContext2D, p: Palettes) {
+  const w = 1600;
+  const h = 900;
+  const stripW = w / p.color.length;
+
+  // original order
+  p.color.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(i * stripW, 0, stripW + 1, h);
+
+    ctx.fillStyle =
+      luminance(c) > 150 ? "rgba(0,0,0,0.75)" : "rgba(255,255,255,0.95)";
+    ctx.font = "600 30px Inter, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(c.toUpperCase(), i * stripW + stripW / 2, h - 48);
+  });
+
+  waterMark(ctx, p.color[p.color.length - 1], w, h, "top-right");
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes) => void
 > = {
   capsule,
   panels,
+  strips,
 };
 
 export function downloadImage(p: Palettes, template: ImageTemplate) {
   const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
+  const [width, height] = SIZES[template];
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
