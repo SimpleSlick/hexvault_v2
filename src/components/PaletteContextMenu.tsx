@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { FORMATS, download } from "../lib/export";
 import { toast } from "./Toast";
+import { IMAGE_TEMPLATES, downloadImage } from "../lib/exportImage";
 
 export type EditField = "name" | "description" | "tags" | "source";
 
@@ -103,7 +104,7 @@ export default function PaletteContextMenu({
           style={{ fontSize: 13 }}
         >
           <FileDown size={15} className="shrink-0 text-white/60" />
-          <span className="flex-1">Export file</span>
+          <span className="flex-1">Export Palette</span>
           <ChevronRight size={14} className="text-white/40" />
         </button>
 
@@ -112,9 +113,9 @@ export default function PaletteContextMenu({
             className="absolute bottom-0 grid grid-cols-2 gap-0.5 rounded-xl p-1.5"
             style={{
               width: 200,
-              ...(left + 260 + 206 > window.innerWidth
-                ? { right: "calc(100% + 6px)" }
-                : { left: "calc(100% + 6px)" }),
+              ...(left + 260 + 200 > window.innerWidth
+                ? { right: "100%" }
+                : { left: "100%" }),
               background: "rgba(18,18,22,0.72)",
               backdropFilter: "blur(32px) saturate(180%)",
               WebkitBackdropFilter: "blur(32px) saturate(180%)",
@@ -135,6 +136,28 @@ export default function PaletteContextMenu({
                 style={{ fontSize: 12 }}
               >
                 .{f}
+              </button>
+            ))}
+
+            <div className="col-span-2 mx-1 my-1 h-px bg-white/10" />
+            <p
+              className="col-span-2 px-3 pb-1 pt-0.5 text-white/40"
+              style={{ fontSize: 11 }}
+            >
+              IMAGE · PNG
+            </p>
+            {IMAGE_TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  downloadImage(palette, t.id);
+                  toast("Image exported", t.label);
+                  onClose();
+                }}
+                className="rounded-lg px-3 py-2 text-left text-white/85 transition hover:bg-white/10 hover:text-white"
+                style={{ fontSize: 12 }}
+              >
+                {t.label}
               </button>
             ))}
           </div>
