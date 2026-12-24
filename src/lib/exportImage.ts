@@ -243,15 +243,31 @@ function swap(
     ctx.fillRect(0, i * bandH, w, bandH + 1);
 
     const textColor = bands[(i - 1 + n) % n];
-    ctx.fillStyle = textColor;
-    ctx.font =
-      "800 " + Math.min(92, bandH * 0.42) + "px Inter, Arial, sans-serif";
+    const glass = contrast(textColor, c) < 70;
+    const light = luminance(c) > 150;
+    const fontSize = Math.min(92, bandH * 0.42);
+    const tx = w / 2;
+    const ty = i * bandH + bandH / 2 + fontSize * 0.36;
+
+    ctx.font = "800 " + fontSize + "px Inter, Arial, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(
-      c.toUpperCase(),
-      w / 2,
-      i * bandH + bandH / 2 + Math.min(92, bandH * 0.42) * 0.36,
-    );
+
+    if (glass) {
+      ctx.save();
+      ctx.shadowColor = light ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = light ? "rgba(17,17,17,0.42)" : "rgba(250,250,250,0.45)";
+      ctx.fillText(c.toUpperCase(), tx, ty);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = light ? "rgba(255,255,255,0.70)" : "rgba(0,0,0,0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeText(c.toUpperCase(), tx, ty);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = textColor;
+      ctx.fillText(c.toUpperCase(), tx, ty);
+    }
   });
 
   return waterMark(ctx, bands[n - 1], w, h);
@@ -291,7 +307,7 @@ function triangle(
     ctx.closePath();
     ctx.fill();
 
-    const tx = i % 2 === 0 ? w * 0.62 : w * 0.30;
+    const tx = i % 2 === 0 ? w * 0.62 : w * 0.3;
     const ty = i * layerH + layerH / 2;
 
     ctx.fillStyle = luminance(c) > 150 ? "#111111" : "#FAFAFA";
