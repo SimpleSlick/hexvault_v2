@@ -6,6 +6,7 @@ export const IMAGE_TEMPLATES = [
   { id: "strips", label: "Strips" },
   { id: "swap", label: "Swap" },
   { id: "triangle", label: "Triangle" },
+  { id: "grid", label: "Grid" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -14,6 +15,7 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   strips: [1600, 900],
   swap: [1080, 1080],
   triangle: [1080, 1350],
+  grid: [1080, 1350],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -319,6 +321,58 @@ function triangle(
   waterMark(ctx, sorted[n - 1], w, h);
 }
 
+function grid(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const bands = bestCycle(p.color);
+  const n = bands.length;
+  const rows = Math.ceil(n / 2);
+  const cellH = h / rows;
+  const shift = cellH * 0.09; // disproportion amount
+
+  // cell position in anticlockwise
+  const cells: { x: number; y: number; cw: number; ch: number }[] = [];
+  for (let block = 0; block * 4 < n; block++) {
+    const top = block * 2 * cellH;
+    const order = [
+      { x: 0, y: top, cw: w / 2, ch: cellH + shift }, // top-left, taller
+      { x: 0, y: top + cellH + shift, cw: w / 2, ch: cellH - shift }, // bottom-left
+      { x: w / 2, y: top + cellH - shift, cw: w / 2, ch: cellH + shift }, // bottom-right, taller
+      { x: w / 2, y: top, cw: w / 2, ch: cellH - shift }, // top-right
+    ];
+    cells.push(...order);
+  }
+
+  // odd number of palettes -> full width
+  if (n % 2 === 1)
+    cells[n - 1] = { x: 0, y: (rows - 1) * cellH, cw: w, ch: cellH };
+
+  bands.forEach((c, i) => {
+    const { x, y, cw, ch } = cells[i];
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, cw + 1, ch + 1);
+
+    // text of previous color -> anticlockwise direction
+    let textColor = bands[(i - 1 + n) % n];
+    if (contrast(textColor, c) < 70) {
+      textColor = luminance(c) > 150 ? "#111111" : "#FAFAFA";
+    }
+
+    ctx.save();
+    ctx.translate(x + 78, y + ch / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = textColor;
+    ctx.font = "800 52px Orbitron, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(c.toUpperCase(), 0, 20);
+    ctx.restore();
+  });
+
+  waterMark(ctx, bands[n - 1], w, h);
+}
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -328,10 +382,14 @@ const draw: Record<
   strips,
   swap,
   triangle,
+  grid,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
-  await document.fonts.load("700 64px 'Space Grotesk'");
+  await Promise.all([
+    document.fonts.load("700 64px 'Space Grotesk'"),
+    document.fonts.load("800 52px Orbitron"),
+  ]);
   const canvas = document.createElement("canvas");
   const [width, height] = SIZES[template];
   canvas.width = width;
