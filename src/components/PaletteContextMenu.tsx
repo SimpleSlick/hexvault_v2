@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Type,
   AlignLeft,
@@ -44,20 +44,39 @@ export default function PaletteContextMenu({
   onDelete,
 }: Props) {
   const [showExport, setShowExport] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+
+  const openExport = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    setShowExport(true);
+  };
+  const scheduleCloseExport = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setShowExport(false), 300);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onClick = () => onClose();
     window.addEventListener("keydown", onKey);
-    window.addEventListener("click", onClick); // FIXED: you had removeEventListener here
+    window.addEventListener("click", onClick);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("click", onClick);
+      if (closeTimer.current) window.clearTimeout(closeTimer.current);
     };
   }, [onClose]);
 
-  const left = Math.min(x, window.innerWidth - 270);
-  const top = Math.min(y, window.innerHeight - 320);
+  const left = Math.max(8, Math.min(x, window.innerWidth - 268));
+  const top = Math.max(8, Math.min(y, window.innerHeight - 320));
+  const subW = 200;
+  const subH = Math.min(440, window.innerHeight - 16);
+  const subLeft =
+    left + 260 + subW > window.innerWidth ? left - subW : left + 260;
+  const subTop = Math.max(
+    8,
+    Math.min(top + 150, window.innerHeight - subH - 8),
+  );
 
   return (
     <div
@@ -95,8 +114,8 @@ export default function PaletteContextMenu({
       ))}
       <div
         className="relative"
-        onMouseEnter={() => setShowExport(true)}
-        onMouseLeave={() => setShowExport(false)}
+        onMouseEnter={openExport}
+        onMouseLeave={scheduleCloseExport}
       >
         <button
           onClick={() => setShowExport((v) => !v)}
@@ -110,12 +129,14 @@ export default function PaletteContextMenu({
 
         {showExport && (
           <div
-            className="absolute bottom-0 grid grid-cols-2 gap-0.5 rounded-xl p-1.5"
+            onMouseEnter={openExport}
+            onMouseLeave={scheduleCloseExport}
+            className="fixed z-50 grid grid-cols-2 gap-0.5 overflow-y-auto rounded-xl p-1.5"
             style={{
-              width: 200,
-              ...(left + 260 + 200 > window.innerWidth
-                ? { right: "100%" }
-                : { left: "100%" }),
+              width: subW,
+              left: subLeft - left,
+              top: subTop - top,
+              maxHeight: subH,
               background: "rgba(18,18,22,0.72)",
               backdropFilter: "blur(32px) saturate(180%)",
               WebkitBackdropFilter: "blur(32px) saturate(180%)",
