@@ -9,7 +9,8 @@ export const IMAGE_TEMPLATES = [
   { id: "grid", label: "Grid" },
   { id: "mosaic", label: "Mosaic" },
   { id: "glow", label: "Glow" },
-  {id: "shards", label: "Shards"}
+  { id: "shards", label: "Shards" },
+  { id: "gradientCards", label: "GradientCards" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -21,7 +22,8 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   grid: [1080, 1350],
   mosaic: [1080, 1350],
   glow: [900, 1600],
-  shards: [900, 1350]
+  shards: [900, 1350],
+  gradientCards: [900, 1200],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -40,8 +42,11 @@ const contrast = (a: string, b: string) =>
 
 function hexToHsl(hex: string): [number, number, number] {
   const n = parseInt(hex.replace("#", ""), 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const r = ((n >> 16) & 255) / 255,
+    g = ((n >> 8) & 255) / 255,
+    b = (n & 255) / 255;
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b);
   const l = (max + min) / 2;
   if (max === min) return [0, 0, l];
   const d = max - min;
@@ -58,7 +63,12 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = l - c / 2;
   const seg: [number, number, number][] = [
-    [c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x],
+    [c, x, 0],
+    [x, c, 0],
+    [0, c, x],
+    [0, x, c],
+    [x, 0, c],
+    [c, 0, x],
   ];
   const [r, g, b] = seg[Math.floor(h / 60) % 6];
   return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
@@ -67,19 +77,57 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 function oppositeTextColor(color: string, palette: string[]): string {
   const [h, s, l] = hexToHsl(color);
   // opposite hue, opposite lightness, keep saturation readable
-  const target = hslToRgb((h + 180) % 360, Math.max(s, 0.35), l > 0.5 ? 0.22 : 0.85);
+  const target = hslToRgb(
+    (h + 180) % 360,
+    Math.max(s, 0.35),
+    l > 0.5 ? 0.22 : 0.85,
+  );
   let best = palette[0];
   let bestDist = Infinity;
   palette.forEach((c) => {
     if (c === color) return;
     const n = parseInt(c.replace("#", ""), 16);
-    const d =
-      ((n >> 16) & 255) - target[0];
+    const d = ((n >> 16) & 255) - target[0];
     const dist =
       d * d +
       (((n >> 8) & 255) - target[1]) ** 2 +
       ((n & 255) - target[2]) ** 2;
-    if (dist < bestDist) { bestDist = dist; best = c; }
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = c;
+    }
+  });
+  return best;
+}
+
+function smartTextColor(
+  card: string,
+  previous: string,
+  palette: string[],
+): string {
+  const lum = (c: string) => {
+    const v = luminance(c);
+    const normalized = v > 1 ? v / 255 : v;
+    return Math.pow(normalized, 2.2);
+  };
+  const contrast = (a: string, b: string) => {
+    const la = lum(a), lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+
+  // priority 1: previous card, if readable
+  if (contrast(previous, card) >= 3) return previous;
+
+  // priority 2: best contrast from palette only
+  let best = previous;
+  let bestRatio = 0;
+  palette.forEach((c) => {
+    if (c === card) return;
+    const ratio = contrast(c, card);
+    if (ratio > bestRatio) {
+      bestRatio = ratio;
+      best = c;
+    }
   });
   return best;
 }
@@ -652,7 +700,14 @@ function glow(
   const barH = 84;
   sorted.forEach((c, i) => {
     const bx = hexX + (hexW * (i + 0.5)) / n;
-    const g = ctx.createRadialGradient(bx, barY + barH / 2, 5, bx, barY + barH / 2, 170);
+    const g = ctx.createRadialGradient(
+      bx,
+      barY + barH / 2,
+      5,
+      bx,
+      barY + barH / 2,
+      170,
+    );
     g.addColorStop(0, c + "59");
     g.addColorStop(1, "transparent");
     ctx.fillStyle = g;
@@ -669,7 +724,12 @@ function glow(
   waterMark(ctx, "#000000", w, h);
 }
 
-function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) {
+function shards(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
   type Pt = [number, number];
   const colors = p.color;
   const rows = Math.ceil(colors.length / 2);
@@ -677,9 +737,10 @@ function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number
   ctx.fillStyle = "#FDFBF8";
   ctx.fillRect(0, 0, w, h);
 
-  const margin = 28;           // image border
-  const gap = 12;              // space between shapes
-  const x0 = margin, y0 = margin;
+  const margin = 28; // image border
+  const gap = 12; // space between shapes
+  const x0 = margin,
+    y0 = margin;
   const areaW = w - margin * 2;
   const areaH = h - margin - 96; // room for watermark
   const x1 = x0 + areaW;
@@ -690,14 +751,30 @@ function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number
   const serif = "'Playfair Display', Georgia, serif";
 
   const NAMES: [string, string][] = [
-    ["#A17955", "Earth Clay"], ["#F5E6CD", "Warm Sand"], ["#28495D", "Deep Slate Blue"],
-    ["#B43D1B", "Terracotta"], ["#25344F", "Midnight Navy"], ["#0E6873", "Deep Teal"],
-    ["#ACC291", "Sage Green"], ["#CBAF2B", "Antique Gold"], ["#D5B893", "Desert Tan"],
-    ["#111111", "Ink Black"], ["#FAFAFA", "Soft White"], ["#808080", "Stone Grey"],
-    ["#C62828", "Crimson"], ["#E8722A", "Burnt Orange"], ["#F4C542", "Marigold"],
-    ["#2E7D32", "Forest Green"], ["#6B7B3A", "Olive"], ["#A8DADC", "Mist Blue"],
-    ["#1E5AA8", "Royal Blue"], ["#5B3A8E", "Deep Violet"], ["#B7A6D9", "Lavender"],
-    ["#7A1F3D", "Mulberry"], ["#E8A0B0", "Dusty Rose"], ["#5C4033", "Walnut Brown"],
+    ["#A17955", "Earth Clay"],
+    ["#F5E6CD", "Warm Sand"],
+    ["#28495D", "Deep Slate Blue"],
+    ["#B43D1B", "Terracotta"],
+    ["#25344F", "Midnight Navy"],
+    ["#0E6873", "Deep Teal"],
+    ["#ACC291", "Sage Green"],
+    ["#CBAF2B", "Antique Gold"],
+    ["#D5B893", "Desert Tan"],
+    ["#111111", "Ink Black"],
+    ["#FAFAFA", "Soft White"],
+    ["#808080", "Stone Grey"],
+    ["#C62828", "Crimson"],
+    ["#E8722A", "Burnt Orange"],
+    ["#F4C542", "Marigold"],
+    ["#2E7D32", "Forest Green"],
+    ["#6B7B3A", "Olive"],
+    ["#A8DADC", "Mist Blue"],
+    ["#1E5AA8", "Royal Blue"],
+    ["#5B3A8E", "Deep Violet"],
+    ["#B7A6D9", "Lavender"],
+    ["#7A1F3D", "Mulberry"],
+    ["#E8A0B0", "Dusty Rose"],
+    ["#5C4033", "Walnut Brown"],
   ];
   const nameOf = (hex: string) => {
     const c = rgb(hex);
@@ -761,9 +838,26 @@ function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number
 
   const leaf = (cx: number, cy: number, s: number, color: string) => {
     const pts: Pt[] = [
-      [0, -50], [12, -26], [26, -34], [22, -8], [44, -22], [40, -6], [52, -2],
-      [28, 16], [32, 28], [4, 24], [0, 30], [-4, 24], [-32, 28], [-28, 16],
-      [-52, -2], [-40, -6], [-44, -22], [-22, -8], [-26, -34], [-12, -26],
+      [0, -50],
+      [12, -26],
+      [26, -34],
+      [22, -8],
+      [44, -22],
+      [40, -6],
+      [52, -2],
+      [28, 16],
+      [32, 28],
+      [4, 24],
+      [0, 30],
+      [-4, 24],
+      [-32, 28],
+      [-28, 16],
+      [-52, -2],
+      [-40, -6],
+      [-44, -22],
+      [-22, -8],
+      [-26, -34],
+      [-12, -26],
     ];
     ctx.save();
     ctx.translate(cx, cy);
@@ -793,7 +887,8 @@ function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number
 
   ctx.save();
   for (let row = 0; row < rows; row++) {
-    const t = edge(row), b = edge(row + 1);
+    const t = edge(row),
+      b = edge(row + 1);
     const tA = t.a + (row > 0 ? gap / 2 : 0);
     const bA = b.a - (row < rows - 1 ? gap / 2 : 0);
     const i = row * 2;
@@ -809,8 +904,10 @@ function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number
     // odd color count: last color takes the full row
     if (i + 1 >= colors.length) {
       const full: Pt[] = [
-        [x0, tA], [x1, yOn(tA, t.m, x1)],
-        [x1, yOn(bA, b.m, x1)], [x0, yOn(bA, b.m, x0)],
+        [x0, tA],
+        [x1, yOn(tA, t.m, x1)],
+        [x1, yOn(bA, b.m, x1)],
+        [x0, yOn(bA, b.m, x0)],
       ];
       roundedPoly(full, colors[i]);
       place(full, colors[i], 0.5, 0.55);
@@ -826,12 +923,16 @@ function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number
     };
 
     const left: Pt[] = [
-      [x0, tA], cut(tA, t.m, -gap / 2),
-      cut(bA, b.m, -gap / 2), [x0, yOn(bA, b.m, x0)],
+      [x0, tA],
+      cut(tA, t.m, -gap / 2),
+      cut(bA, b.m, -gap / 2),
+      [x0, yOn(bA, b.m, x0)],
     ];
     const right: Pt[] = [
-      cut(tA, t.m, gap / 2), [x1, yOn(tA, t.m, x1)],
-      [x1, yOn(bA, b.m, x1)], cut(bA, b.m, gap / 2),
+      cut(tA, t.m, gap / 2),
+      [x1, yOn(tA, t.m, x1)],
+      [x1, yOn(bA, b.m, x1)],
+      cut(bA, b.m, gap / 2),
     ];
 
     roundedPoly(left, colors[i]);
@@ -840,10 +941,90 @@ function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number
     place(right, colors[i + 1], even ? 0.71 : 0.77, even ? 0.45 : 0.76);
 
     if (row === 0) {
-      leaf(x0 + areaW * 0.41, y0 + rowH * 0.76, Math.min(areaW * 0.18, rowH * 0.25), colors[0]);
+      leaf(
+        x0 + areaW * 0.41,
+        y0 + rowH * 0.76,
+        Math.min(areaW * 0.18, rowH * 0.25),
+        colors[0],
+      );
     }
   }
   ctx.restore();
+
+  waterMark(ctx, "#FFFFFF", w, h);
+}
+
+function gradientCards(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const colors = p.color;
+  const n = colors.length;
+  const sorted = [...colors].sort((a, b) => luminance(a) - luminance(b));
+
+  // top 50%: dark -> light gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, h / 2);
+  sorted.forEach((c, i) => grad.addColorStop(n === 1 ? 0 : i / (n - 1), c));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h / 2);
+
+  ctx.fillStyle = sorted[n - 1];
+  ctx.font = "700 54px Inter, Arial, sans-serif";
+  ctx.textAlign = "left";
+
+  // bottom 50%: 2 rows, snake order
+  const top = h / 2;
+  const areaH = h - top;
+  const cols = Math.ceil(n / 2);
+  const cellW = w / cols;
+  const cellH = areaH / 2;
+
+  type Cell = { x: number; y: number; cw: number; ch: number };
+  const cells: Cell[] = [];
+
+  if (n === 1) {
+    cells.push({ x: 0, y: top, cw: w, ch: areaH });
+  } else if (n % 2 === 0) {
+    // top row right -> left
+    for (let col = cols - 1; col >= 0; col--)
+      cells.push({ x: col * cellW, y: top, cw: cellW, ch: cellH });
+    // bottom row left -> right
+    for (let col = 0; col < cols; col++)
+      cells.push({ x: col * cellW, y: top + cellH, cw: cellW, ch: cellH });
+  } else {
+    // odd: top row right -> left, stopping before left column
+    for (let col = cols - 1; col >= 1; col--)
+      cells.push({ x: col * cellW, y: top, cw: cellW, ch: cellH });
+    // left column merged tall (snake turn)
+    cells.push({ x: 0, y: top, cw: cellW, ch: areaH });
+    // bottom row left -> right, after merged column
+    for (let col = 1; col < cols; col++)
+      cells.push({ x: col * cellW, y: top + cellH, cw: cellW, ch: cellH });
+  }
+
+  colors.forEach((color, i) => {
+    const cell = cells[i];
+    ctx.fillStyle = color;
+    ctx.fillRect(cell.x, cell.y, cell.cw, cell.ch);
+
+    // text = previous card in snake order, first wraps to last
+    const textColor = smartTextColor(color, colors[(i - 1 + n) % n], colors);
+    ctx.fillStyle = textColor;
+    ctx.textAlign = "left";
+    const size = Math.min(44, (cell.cw - 48) / 4.4, cell.ch / 3.2);
+    ctx.font = "700 " + size + "px Inter, Arial, sans-serif";
+    ctx.fillText(color.toUpperCase(), cell.x + 28, cell.y + 28 + size);
+    ctx.globalAlpha = 0.75;
+    ctx.font = "500 " + size * 0.55 + "px Inter, Arial, sans-serif";
+    ctx.fillText(
+      String(i + 1).padStart(2, "0"),
+      cell.x + 28,
+      cell.y + 28 + size * 1.7,
+    );
+    ctx.globalAlpha = 1;
+  });
 
   waterMark(ctx, "#FFFFFF", w, h);
 }
@@ -860,7 +1041,8 @@ const draw: Record<
   grid,
   mosaic,
   glow,
-  shards
+  shards,
+  gradientCards,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
