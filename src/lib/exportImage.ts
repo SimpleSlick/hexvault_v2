@@ -9,6 +9,7 @@ export const IMAGE_TEMPLATES = [
   { id: "grid", label: "Grid" },
   { id: "mosaic", label: "Mosaic" },
   { id: "glow", label: "Glow" },
+  {id: "shards", label: "Shards"}
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -20,10 +21,12 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   grid: [1080, 1350],
   mosaic: [1080, 1350],
   glow: [900, 1600],
+  shards: [900, 1350]
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
 
+// helper function
 const rgb = (hex: string) =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -34,6 +37,52 @@ const luminance = (hex: string) => {
 
 const contrast = (a: string, b: string) =>
   Math.abs(luminance(a) - luminance(b));
+
+function hexToHsl(hex: string): [number, number, number] {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let hue = 0;
+  if (max === r) hue = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+  else if (max === g) hue = ((b - r) / d + 2) * 60;
+  else hue = ((r - g) / d + 4) * 60;
+  return [hue, s, l];
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const seg: [number, number, number][] = [
+    [c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x],
+  ];
+  const [r, g, b] = seg[Math.floor(h / 60) % 6];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+function oppositeTextColor(color: string, palette: string[]): string {
+  const [h, s, l] = hexToHsl(color);
+  // opposite hue, opposite lightness, keep saturation readable
+  const target = hslToRgb((h + 180) % 360, Math.max(s, 0.35), l > 0.5 ? 0.22 : 0.85);
+  let best = palette[0];
+  let bestDist = Infinity;
+  palette.forEach((c) => {
+    if (c === color) return;
+    const n = parseInt(c.replace("#", ""), 16);
+    const d =
+      ((n >> 16) & 255) - target[0];
+    const dist =
+      d * d +
+      (((n >> 8) & 255) - target[1]) ** 2 +
+      ((n & 255) - target[2]) ** 2;
+    if (dist < bestDist) { bestDist = dist; best = c; }
+  });
+  return best;
+}
 
 function waterMark(
   ctx: CanvasRenderingContext2D,
@@ -620,6 +669,185 @@ function glow(
   waterMark(ctx, "#000000", w, h);
 }
 
+function shards(ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) {
+  type Pt = [number, number];
+  const colors = p.color;
+  const rows = Math.ceil(colors.length / 2);
+
+  ctx.fillStyle = "#FDFBF8";
+  ctx.fillRect(0, 0, w, h);
+
+  const margin = 28;           // image border
+  const gap = 12;              // space between shapes
+  const x0 = margin, y0 = margin;
+  const areaW = w - margin * 2;
+  const areaH = h - margin - 96; // room for watermark
+  const x1 = x0 + areaW;
+  const rowH = areaH / rows;
+  const tilt = Math.min(areaW * 0.24, rowH * 0.35);
+  const lean = 0.44;
+  const radius = Math.min(60, rowH * 0.16);
+  const serif = "'Playfair Display', Georgia, serif";
+
+  const NAMES: [string, string][] = [
+    ["#A17955", "Earth Clay"], ["#F5E6CD", "Warm Sand"], ["#28495D", "Deep Slate Blue"],
+    ["#B43D1B", "Terracotta"], ["#25344F", "Midnight Navy"], ["#0E6873", "Deep Teal"],
+    ["#ACC291", "Sage Green"], ["#CBAF2B", "Antique Gold"], ["#D5B893", "Desert Tan"],
+    ["#111111", "Ink Black"], ["#FAFAFA", "Soft White"], ["#808080", "Stone Grey"],
+    ["#C62828", "Crimson"], ["#E8722A", "Burnt Orange"], ["#F4C542", "Marigold"],
+    ["#2E7D32", "Forest Green"], ["#6B7B3A", "Olive"], ["#A8DADC", "Mist Blue"],
+    ["#1E5AA8", "Royal Blue"], ["#5B3A8E", "Deep Violet"], ["#B7A6D9", "Lavender"],
+    ["#7A1F3D", "Mulberry"], ["#E8A0B0", "Dusty Rose"], ["#5C4033", "Walnut Brown"],
+  ];
+  const nameOf = (hex: string) => {
+    const c = rgb(hex);
+    const dist = (other: string) =>
+      rgb(other).reduce((sum, v, i) => sum + (v - c[i]) ** 2, 0);
+    return NAMES.reduce((a, b) => (dist(b[0]) < dist(a[0]) ? b : a))[1];
+  };
+
+  // first readable palette color, else cream/ink
+  const textColor = (bg: string) =>
+    colors.find((c) => contrast(bg, c) >= 90) ??
+    (luminance(bg) > 150 ? "#1F1F1F" : "#FAF7F2");
+
+  const roundedPoly = (pts: Pt[], color: string) => {
+    ctx.beginPath();
+    pts.forEach((pt, i) => {
+      const trim = (b: Pt): Pt => {
+        const len = Math.hypot(b[0] - pt[0], b[1] - pt[1]);
+        const t = Math.min(radius, len / 2) / len;
+        return [pt[0] + (b[0] - pt[0]) * t, pt[1] + (b[1] - pt[1]) * t];
+      };
+      const p1 = trim(pts[(i + pts.length - 1) % pts.length]);
+      const p2 = trim(pts[(i + 1) % pts.length]);
+      if (i === 0) ctx.moveTo(p1[0], p1[1]);
+      else ctx.lineTo(p1[0], p1[1]);
+      ctx.quadraticCurveTo(pt[0], pt[1], p2[0], p2[1]);
+    });
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+
+  // left and right edges of a shape at height y
+  const spanAt = (pts: Pt[], y: number): Pt => {
+    const xs: number[] = [];
+    pts.forEach(([ax, ay], i) => {
+      const [bx, by] = pts[(i + 1) % pts.length];
+      if (ay !== by && y >= Math.min(ay, by) && y <= Math.max(ay, by)) {
+        xs.push(ax + ((bx - ax) * (y - ay)) / (by - ay));
+      }
+    });
+    return [Math.min(...xs), Math.max(...xs)];
+  };
+
+  const label = (pts: Pt[], color: string, x: number, y: number) => {
+    const name = nameOf(color);
+    let size = Math.min(58, rowH * 0.11);
+    const [lo, hi] = spanAt(pts, y);
+    const maxW = 2 * Math.min(x - lo, hi - x) - 40;
+    ctx.font = `400 ${size}px ${serif}`;
+    size *= Math.min(1, maxW / ctx.measureText(name).width);
+
+    ctx.fillStyle = textColor(color);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `400 ${size}px ${serif}`;
+    ctx.fillText(name, x, y);
+    ctx.font = `600 ${size * 0.38}px Inter, Arial, sans-serif`;
+    ctx.fillText(color.toUpperCase(), x, y + size * 0.82);
+  };
+
+  const leaf = (cx: number, cy: number, s: number, color: string) => {
+    const pts: Pt[] = [
+      [0, -50], [12, -26], [26, -34], [22, -8], [44, -22], [40, -6], [52, -2],
+      [28, 16], [32, 28], [4, 24], [0, 30], [-4, 24], [-32, 28], [-28, 16],
+      [-52, -2], [-40, -6], [-44, -22], [-22, -8], [-26, -34], [-12, -26],
+    ];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(0.6);
+    ctx.scale(s / 100, s / 100);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.moveTo(0, 30);
+    ctx.lineTo(-4, 52);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  // horizontal boundary i: y = a + m * (x - x0)
+  const edge = (i: number) => {
+    const inner = i > 0 && i < rows;
+    return {
+      a: y0 + i * rowH + (inner ? tilt / 2 : 0),
+      m: inner ? -tilt / areaW : 0,
+    };
+  };
+  const yOn = (a: number, m: number, x: number) => a + m * (x - x0);
+
+  ctx.save();
+  for (let row = 0; row < rows; row++) {
+    const t = edge(row), b = edge(row + 1);
+    const tA = t.a + (row > 0 ? gap / 2 : 0);
+    const bA = b.a - (row < rows - 1 ? gap / 2 : 0);
+    const i = row * 2;
+    const even = row % 2 === 0;
+
+    // label at fraction fx across, k down the shape
+    const place = (pts: Pt[], color: string, fx: number, k: number) => {
+      const x = x0 + areaW * fx;
+      const top = yOn(tA, t.m, x);
+      label(pts, color, x, top + (yOn(bA, b.m, x) - top) * k);
+    };
+
+    // odd color count: last color takes the full row
+    if (i + 1 >= colors.length) {
+      const full: Pt[] = [
+        [x0, tA], [x1, yOn(tA, t.m, x1)],
+        [x1, yOn(bA, b.m, x1)], [x0, yOn(bA, b.m, x0)],
+      ];
+      roundedPoly(full, colors[i]);
+      place(full, colors[i], 0.5, 0.55);
+      break;
+    }
+
+    const xm = x0 + areaW * (even ? 0.34 : 0.63);
+    const ym = y0 + (row + 0.5) * rowH;
+    // where the diagonal (shifted by dx) meets a boundary
+    const cut = (a: number, m: number, dx: number): Pt => {
+      const x = (xm + dx - lean * (a - m * x0 - ym)) / (1 + lean * m);
+      return [x, yOn(a, m, x)];
+    };
+
+    const left: Pt[] = [
+      [x0, tA], cut(tA, t.m, -gap / 2),
+      cut(bA, b.m, -gap / 2), [x0, yOn(bA, b.m, x0)],
+    ];
+    const right: Pt[] = [
+      cut(tA, t.m, gap / 2), [x1, yOn(tA, t.m, x1)],
+      [x1, yOn(bA, b.m, x1)], cut(bA, b.m, gap / 2),
+    ];
+
+    roundedPoly(left, colors[i]);
+    roundedPoly(right, colors[i + 1]);
+    place(left, colors[i], even ? 0.22 : 0.28, even ? 0.2 : 0.5);
+    place(right, colors[i + 1], even ? 0.71 : 0.77, even ? 0.45 : 0.76);
+
+    if (row === 0) {
+      leaf(x0 + areaW * 0.41, y0 + rowH * 0.76, Math.min(areaW * 0.18, rowH * 0.25), colors[0]);
+    }
+  }
+  ctx.restore();
+
+  waterMark(ctx, "#FFFFFF", w, h);
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -632,6 +860,7 @@ const draw: Record<
   grid,
   mosaic,
   glow,
+  shards
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
