@@ -8,6 +8,7 @@ export const IMAGE_TEMPLATES = [
   { id: "triangle", label: "Triangle" },
   { id: "grid", label: "Grid" },
   { id: "mosaic", label: "Mosaic" },
+  { id: "glow", label: "Glow" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -18,6 +19,7 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   triangle: [1080, 1350],
   grid: [1080, 1350],
   mosaic: [1080, 1350],
+  glow: [900, 1600],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -478,6 +480,146 @@ function mosaic(
   waterMark(ctx, "#FFFFFF", w, h);
 }
 
+function glow(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const sorted = [...p.color].sort((a, b) => luminance(a) - luminance(b));
+  const n = sorted.length;
+
+  ctx.fillStyle = "#0a141c";
+  ctx.fillRect(0, 0, w, h);
+
+  // title
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 68px Inter, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(p.name, w / 2, 360);
+
+  // circle geometry, works past 15
+  const pillX = 70;
+  const pillW = w - 140;
+  const innerW = pillW - 56;
+  const step = innerW / (n + 0.9);
+  const r = Math.min(150, step * 0.95);
+  const startX = w / 2 - ((n - 1) * step) / 2;
+  const cy = 600;
+  const centers = sorted.map((_, i) => startX + i * step);
+  const pillH = r * 2 + 56;
+
+  // glow behind shape 1: circles glass
+  centers.forEach((cx, i) => {
+    const g = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 2.4);
+    g.addColorStop(0, sorted[i] + "66");
+    g.addColorStop(1, "transparent");
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r * 2.4, cy - r * 2.4, r * 4.8, r * 4.8);
+  });
+
+  // glass pill
+  ctx.fillStyle = "rgba(255,255,255,0.04)";
+  ctx.strokeStyle = "rgba(255,255,255,0.20)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(pillX, cy - pillH / 2, pillW, pillH, pillH / 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // circles clipped inside capsule
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(pillX, cy - pillH / 2, pillW, pillH, pillH / 2);
+  ctx.clip();
+  centers.forEach((cx, i) => {
+    ctx.fillStyle = sorted[i];
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,255,255,0.20)";
+  ctx.beginPath();
+  ctx.roundRect(pillX, cy - pillH / 2, pillW, pillH, pillH / 2);
+  ctx.stroke();
+
+  // hex slots: own spread, wrap after 8 per row
+  const hexRows = Math.ceil(n / 8);
+  const perRow = Math.ceil(n / hexRows);
+  const hexY = cy + pillH / 2 + 52;
+  const hexH = hexRows * 68 + 24;
+  const hexX = pillX + 30;
+  const hexW = pillW - 60;
+  const slotW = hexW / perRow;
+  const hexPos = sorted.map((_, i) => ({
+    x: hexX + slotW * ((i % perRow) + 0.5),
+    y: hexY + 12 + Math.floor(i / perRow) * 68 + 34,
+  }));
+
+  // glow behind shape 2: hex glass
+  hexPos.forEach((pos, i) => {
+    const g = ctx.createRadialGradient(pos.x, pos.y, 5, pos.x, pos.y, 150);
+    g.addColorStop(0, sorted[i] + "40");
+    g.addColorStop(1, "transparent");
+    ctx.fillStyle = g;
+    ctx.fillRect(pos.x - 150, pos.y - 150, 300, 300);
+  });
+
+  // hex glass, inner glow clipped
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(hexX, hexY, hexW, hexH, Math.min(hexH / 2, 46));
+  ctx.clip();
+  ctx.fillStyle = "rgba(255,255,255,0.05)";
+  ctx.fillRect(hexX, hexY, hexW, hexH);
+  hexPos.forEach((pos, i) => {
+    const g = ctx.createRadialGradient(pos.x, pos.y, 5, pos.x, pos.y, 200);
+    g.addColorStop(0, sorted[i] + "80");
+    g.addColorStop(1, "transparent");
+    ctx.fillStyle = g;
+    ctx.fillRect(hexX, hexY, hexW, hexH);
+  });
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,255,255,0.20)";
+  ctx.beginPath();
+  ctx.roundRect(hexX, hexY, hexW, hexH, Math.min(hexH / 2, 46));
+  ctx.stroke();
+
+  // glass text
+  ctx.save();
+  ctx.filter = "blur(0.6px)";
+  ctx.fillStyle = "rgba(255,255,255,0.62)";
+  ctx.shadowColor = "rgba(255,255,255,0.35)";
+  ctx.shadowBlur = 8;
+  ctx.font = "500 " + Math.min(26, slotW / 4.4) + "px Inter, Arial, sans-serif";
+  hexPos.forEach((pos, i) => {
+    ctx.fillText(sorted[i].replace("#", "").toUpperCase(), pos.x, pos.y + 9);
+  });
+  ctx.restore();
+
+  // glow behind shape 3: gradient bar
+  const barY = hexY + hexH + 56;
+  const barH = 84;
+  sorted.forEach((c, i) => {
+    const bx = hexX + (hexW * (i + 0.5)) / n;
+    const g = ctx.createRadialGradient(bx, barY + barH / 2, 5, bx, barY + barH / 2, 170);
+    g.addColorStop(0, c + "59");
+    g.addColorStop(1, "transparent");
+    ctx.fillStyle = g;
+    ctx.fillRect(bx - 170, barY - 130, 340, barH + 260);
+  });
+
+  const grad = ctx.createLinearGradient(hexX, 0, hexX + hexW, 0);
+  sorted.forEach((c, i) => grad.addColorStop(n === 1 ? 0 : i / (n - 1), c));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(hexX, barY, hexW, barH, barH / 2);
+  ctx.fill();
+
+  waterMark(ctx, "#000000", w, h);
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -489,6 +631,7 @@ const draw: Record<
   triangle,
   grid,
   mosaic,
+  glow,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
