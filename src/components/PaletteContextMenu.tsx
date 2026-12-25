@@ -11,7 +11,7 @@ import {
 import { FORMATS, download } from "../lib/export";
 import { toast } from "./Toast";
 import { IMAGE_TEMPLATES, downloadImage } from "../lib/exportImage";
-import {useSingleContextMenu} from "../lib/singleContextMenu"
+import { useSingleContextMenu } from "../lib/singleContextMenu";
 
 export type EditField = "name" | "description" | "tags" | "source";
 
@@ -82,6 +82,7 @@ export default function PaletteContextMenu({
 
   return (
     <div
+      data-context-menu
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
       className="fixed z-50 rounded-xl p-1.5"
