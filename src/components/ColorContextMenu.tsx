@@ -37,6 +37,7 @@ export default function ColorContextMenu({ x, y, onClose, onPick }: Props) {
 
   return (
     <div
+      data-context-menu
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
       className="fixed z-50 overflow-hidden rounded-xl p-1.5"
