@@ -11,6 +11,7 @@ import {
 import { FORMATS, download } from "../lib/export";
 import { toast } from "./Toast";
 import { IMAGE_TEMPLATES, downloadImage } from "../lib/exportImage";
+import {useSingleContextMenu} from "../lib/singleContextMenu"
 
 export type EditField = "name" | "description" | "tags" | "source";
 
@@ -43,6 +44,7 @@ export default function PaletteContextMenu({
   onPick,
   onDelete,
 }: Props) {
+  useSingleContextMenu(onClose);
   const [showExport, setShowExport] = useState(false);
   const closeTimer = useRef<number | null>(null);
 

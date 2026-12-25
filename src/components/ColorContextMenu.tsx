@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Pipette, Copy, Info, Trash2 } from "lucide-react";
+import { useSingleContextMenu } from "../lib/singleContextMenu";
 
 export type ColorAction = "edit" | "copy" | "info" | "delete";
 
@@ -18,6 +19,7 @@ const ITEMS: { label: string; action: ColorAction; hint: string; Icon: any }[] =
   ];
 
 export default function ColorContextMenu({ x, y, onClose, onPick }: Props) {
+  useSingleContextMenu(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onClick = () => onClose();
