@@ -7,6 +7,7 @@ export const IMAGE_TEMPLATES = [
   { id: "swap", label: "Swap" },
   { id: "triangle", label: "Triangle" },
   { id: "grid", label: "Grid" },
+  { id: "mosaic", label: "Mosaic" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -16,6 +17,7 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   swap: [1080, 1080],
   triangle: [1080, 1350],
   grid: [1080, 1350],
+  mosaic: [1080, 1350],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -373,6 +375,109 @@ function grid(
 
   waterMark(ctx, bands[n - 1], w, h);
 }
+
+function mosaic(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const sorted = [...p.color].sort((a, b) => luminance(a) - luminance(b));
+  const n = sorted.length;
+  const darkest = sorted[0];
+  const lightest = sorted[n - 1];
+
+  // pair lightest<->darkest, text swapped; odd middle handled alone
+  type Card = { c: string; text: string };
+  const pairs: Card[][] = [];
+  for (let i = 0; i < Math.floor(n / 2); i++) {
+    const light = sorted[n - 1 - i];
+    const dark = sorted[i];
+    pairs.push([
+      { c: light, text: dark },
+      { c: dark, text: light },
+    ]);
+  }
+  if (n % 2 === 1) {
+    const mid = sorted[Math.floor(n / 2)];
+    pairs.push([{ c: mid, text: luminance(mid) > 150 ? darkest : lightest }]);
+  }
+
+  // random pair order + random flip inside pair, pair stays together
+  pairs.sort(() => Math.random() - 0.5);
+  const cards = pairs.flatMap((pair) =>
+    Math.random() < 0.5 ? pair : [...pair].reverse(),
+  );
+
+  // slots: 3 columns, staggered heights
+  const pad = 36;
+  const gap = 24;
+  const bottomPad = 96; // watermark space
+  const cols = 3;
+  const rows = Math.ceil(n / cols);
+  const colW = (w - pad * 2 - gap * (cols - 1)) / cols;
+  const availH = h - pad - bottomPad;
+
+  const slotAt = (col: number, row: number) => {
+    const weights = Array.from({ length: rows }, (_, r) =>
+      (r + col) % 2 === 0 ? 1.3 : 0.85,
+    );
+    const total = weights.reduce((a, b) => a + b, 0);
+    const heights = weights.map(
+      (wt) => ((availH - gap * (rows - 1)) * wt) / total,
+    );
+    const y = pad + heights.slice(0, row).reduce((a, b) => a + b + gap, 0);
+    return { x: pad + col * (colW + gap), y, cw: colW, ch: heights[row] };
+  };
+
+  // snake path: consecutive slots are neighbours
+  const path: { col: number; row: number }[] = [];
+  for (let row = 0; row < rows; row++) {
+    const order = row % 2 === 0 ? [0, 1, 2] : [2, 1, 0];
+    order.forEach((col) => {
+      if (row * cols + col < n) path.push({ col, row });
+    });
+  }
+
+  ctx.fillStyle = "#FAFAF7";
+  ctx.fillRect(0, 0, w, h);
+
+  cards.forEach((card, i) => {
+    const { x, y, cw, ch } = slotAt(path[i].col, path[i].row);
+
+    ctx.fillStyle = card.c;
+    ctx.beginPath();
+    ctx.roundRect(x, y, cw, ch, 48);
+    ctx.fill();
+
+    const glass = contrast(card.text, card.c) < 70;
+    const light = luminance(card.c) > 150;
+    const atBottom = Math.random() < 0.35;
+    const ty = atBottom ? y + ch - 52 : y + 84;
+
+    ctx.save();
+    ctx.font = "900 44px 'Roboto Slab', Georgia, serif";
+    ctx.textAlign = "center";
+    if (glass) {
+      ctx.shadowColor = light ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = light ? "rgba(17,17,17,0.42)" : "rgba(250,250,250,0.45)";
+      ctx.fillText(card.c.toUpperCase(), x + cw / 2, ty);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = light ? "rgba(255,255,255,0.70)" : "rgba(0,0,0,0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeText(card.c.toUpperCase(), x + cw / 2, ty);
+    } else {
+      ctx.fillStyle = card.text;
+      ctx.fillText(card.c.toUpperCase(), x + cw / 2, ty);
+    }
+    ctx.restore();
+  });
+
+  waterMark(ctx, "#FFFFFF", w, h);
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -383,12 +488,14 @@ const draw: Record<
   swap,
   triangle,
   grid,
+  mosaic,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
   await Promise.all([
     document.fonts.load("700 64px 'Space Grotesk'"),
     document.fonts.load("800 52px Orbitron"),
+    document.fonts.load("900 44px 'Roboto Slab'"),
   ]);
   const canvas = document.createElement("canvas");
   const [width, height] = SIZES[template];
