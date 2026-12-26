@@ -11,6 +11,7 @@ export const IMAGE_TEMPLATES = [
   { id: "glow", label: "Glow" },
   { id: "shards", label: "Shards" },
   { id: "gradientCards", label: "GradientCards" },
+  { id: "editorial_gradient", label: "Editorial Gradient" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -24,6 +25,7 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   glow: [900, 1600],
   shards: [900, 1350],
   gradientCards: [900, 1200],
+  editorial_gradient: [1000, 1350],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -111,7 +113,8 @@ function smartTextColor(
     return Math.pow(normalized, 2.2);
   };
   const contrast = (a: string, b: string) => {
-    const la = lum(a), lb = lum(b);
+    const la = lum(a),
+      lb = lum(b);
     return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
   };
 
@@ -1029,6 +1032,127 @@ function gradientCards(
   waterMark(ctx, "#FFFFFF", w, h);
 }
 
+function editorial_gradient(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const colors = p.color;
+  const n = colors.length;
+  const desc = [...colors].sort((a, b) => luminance(b) - luminance(a)); // light -> dark
+  const asec = [...desc].reverse();
+
+  ctx.fillStyle = "#f4f1ea";
+  ctx.fillRect(0, 0, w, h);
+
+  const margin = 64;
+  const gap = 26;
+  const contentW = w - margin * 2;
+  const contentH = h - margin * 2;
+  const leftW = contentW * 0.54;
+  const rightX = margin + leftW + gap;
+  const rightW = contentW - leftW - gap;
+
+  const shadow = () => {
+    ctx.shadowColor = "rgb(0, 0, 0, 0.26)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
+  };
+
+  const noShadow = () => {
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+  };
+
+  // left with gradient panel
+  shadow();
+  ctx.fillStyle = asec[Math.floor(n / 2)];
+  ctx.fillRect(margin, margin, leftW, contentH);
+  noShadow();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(margin, margin, leftW, contentH);
+  ctx.clip();
+
+  const blob = (color: string, cx: number, cy: number, r: number) => {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, color + "00");
+    ctx.fillStyle = g;
+    ctx.fillRect(margin, margin, leftW, contentH);
+  };
+
+  const base = ctx.createLinearGradient(0, margin, 0, margin + contentH);
+  base.addColorStop(0, asec[Math.min(1, n - 1)]);
+  base.addColorStop(0.55, asec[Math.floor(n / 2)]);
+  base.addColorStop(1, desc[0]);
+  ctx.fillStyle = base;
+  ctx.fillRect(margin, margin, leftW, contentH);
+
+  const anchors = [
+    [0.05, 0.06], // darkest top-left
+    [0.95, 0.18],
+    [0.15, 0.38],
+    [0.9, 0.55],
+    [0.2, 0.72],
+    [0.85, 0.85],
+    [0.5, 1.02], // lightest bottom
+  ];
+  asec.forEach((color, i) => {
+    const t = n === 1 ? 1 : i / (n - 1);
+    const anchor =
+      i === 0
+        ? anchors[0]
+        : i === n - 1
+          ? anchors[anchors.length - 1]
+          : anchors[1 + ((i - 1) % (anchors.length - 2))];
+    const cx = margin + leftW * anchor[0];
+    const cy = margin + contentH * (i === 0 || i === n - 1 ? anchor[1] : t);
+    blob(color, cx, cy, leftW * 1.05);
+  });
+  ctx.restore();
+
+  ctx.fillStyle = smartTextColor(desc[0], asec[0], colors);
+  ctx.font = "300 30px Georgia, 'Times New Roman', serif";
+  ctx.textAlign = "center";
+  ctx.fillText(
+    p.name.toUpperCase(),
+    margin + leftW / 2,
+    margin + contentH - 34,
+  );
+
+  const cardGap = n > 6 ? 12 : 20;
+  const cardH = (contentH - cardGap * (n - 1)) / n;
+
+  desc.forEach((color, i) => {
+    const y = margin + i * (cardH + cardGap);
+    shadow();
+    ctx.fillStyle = color;
+    ctx.fillRect(rightX, y, rightW, cardH);
+    noShadow();
+
+    const textColor = smartTextColor(color, desc[(i + 1) % n], colors);
+    ctx.fillStyle = textColor;
+    ctx.textAlign = "left";
+    const size = Math.max(13, Math.min(22, cardH * 0.14));
+    ctx.font = "300 " + size + "px Georgia, 'Times New Roman', serif";
+    ctx.fillText(
+      String(i + 1).padStart(2, "0"),
+      rightX + 20,
+      y + cardH - 20 - size * 1.35,
+    );
+    ctx.globalAlpha = 0.85;
+    ctx.font = "300 " + size * 0.9 + "px Georgia, 'Times New Roman', serif";
+    ctx.fillText(color.toUpperCase(), rightX + 20, y + cardH - 20);
+    ctx.globalAlpha = 1;
+  });
+
+  waterMark(ctx, "#111111", w, h);
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -1043,6 +1167,7 @@ const draw: Record<
   glow,
   shards,
   gradientCards,
+  editorial_gradient,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
