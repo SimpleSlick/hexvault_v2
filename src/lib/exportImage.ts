@@ -14,6 +14,7 @@ export const IMAGE_TEMPLATES = [
   { id: "editorial_gradient", label: "Editorial Gradient" },
   { id: "steppedBands", label: "bands" },
   { id: "horizonGrid", label: "Horizon" },
+  { id: "aroundGlow", label: "Around Glow" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -30,6 +31,7 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   editorial_gradient: [1000, 1350],
   steppedBands: [1080, 1350],
   horizonGrid: [1080, 1350],
+  aroundGlow: [1080, 1350],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -1405,6 +1407,132 @@ function horizonGrid(
   waterMark(ctx, ink, w, h);
 }
 
+function aroundGlow(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const color = p.color;
+  const n = color.length;
+  const desc = [...color].sort((a, b) => luminance(b) - luminance(a));
+  const asc = [...desc].reverse();
+  const lums = color.map((c) => luminance(c) / 255);
+  const avgLum = lums.reduce((s, v) => s + v, 0) / n;
+  const darkCount = lums.filter((v) => v < 0.5).length;
+  const allDark = Math.max(...lums) < 0.35;
+  const allLight = Math.min(...lums) > 0.65;
+  const darkBg = allDark || (!allLight && darkCount >= n / 2);
+
+  // accent -> most saturated color
+  const sat = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return Math.max(r, g, b) - Math.min(r, g, b);
+  };
+
+  let accent = [...color].sort((a, b) => sat(b) - sat(a))[0];
+  if (allDark) accent = desc[0];
+  if (allLight) accent = asc[0];
+
+  const ink = darkBg ? "#FFFFFF" : "#141414";
+  const subInk = darkBg ? "rgba(255,255,255,0.65)" : "rgba(20,20,20,0.6)";
+
+  // base
+  ctx.fillStyle = darkBg ? asc[0] : desc[0];
+  ctx.fillRect(0, 0, w, h);
+
+  // vignette
+  const vig = ctx.createRadialGradient(w / 2, h * 0.45, w * 0.2, w / 2, h * 0.45, h * 0.75);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, darkBg ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.35)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+
+  // glow
+  const glow = ctx.createRadialGradient(0, h * 0.45, w * 0.2, w / 2, h * 0.45, h * 0.75,);
+  glow.addColorStop(0, accent + (allDark || allLight ? "CC" : "E6"));
+  glow.addColorStop(0.45, accent + "66");
+  glow.addColorStop(1, accent + "00");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  // soft glow
+  const glow2 = ctx.createRadialGradient(w, h * 0.85, 0, w, h * 0.85, w * 0.8);
+  glow2.addColorStop(0, accent + "40");
+  glow2.addColorStop(1, accent + "00");
+  ctx.fillStyle = glow2;
+  ctx.fillRect(0, 0, w, h);
+
+  const titleY = h * 0.4;
+  ctx.textAlign = "center";
+  ctx.fillStyle = subInk;
+  ctx.font = "400 24px Arial, sans-serif";
+
+  let size = 118;
+  ctx.font = "500 " + size + "px Arial, sans-serif";
+  const titleW = ctx.measureText(p.name).width;
+  if (titleW > w - 120) size = Math.floor(size * ((w - 120) / titleW));
+  ctx.font = "500 " + size + "px Arial, sans-serif";
+  const tw = ctx.measureText(p.name).width;
+  const tg = ctx.createLinearGradient(w / 2 - tw / 2, 0, w / 2 + tw / 2, 0);
+  tg.addColorStop(0, ink);
+  tg.addColorStop(0.55, darkBg ? desc[0] : asc[0]);
+  tg.addColorStop(1, accent);
+  ctx.fillStyle = tg;
+  ctx.fillText(p.name, w / 2, titleY);
+
+  ctx.fillStyle = subInk;
+  ctx.font = "400 24px Arial, sans-serif";
+
+  // pills
+  const pillTop = titleY + 150;
+  ctx.textAlign = "center";
+  ctx.fillStyle = subInk;
+  ctx.font = "400 24px Arial, sans-serif";
+  ctx.fillText("Colour Palette", w / 2, pillTop - 36);
+
+  const perRow = 3;
+  const gap = 18;
+  const pillW = (w - 96 - gap * (perRow - 1)) / perRow;
+  const pillH = 92;
+  const rowGap = 22;
+
+  color.forEach((color, i) => {
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, n - row * perRow);
+    const col = i % perRow;
+    const rowW = inRow * pillW + (inRow - 1) * gap;
+    const x = (w - rowW) / 2 + col * (pillW + gap);
+    const y = pillTop + row * (pillH + rowGap);
+
+    ctx.beginPath();
+    ctx.roundRect(x, y, pillW, pillH, pillH / 2);
+    ctx.fillStyle = darkBg
+      ? "rgba(255,255,255,0.08)"
+      : "rgba(255,255,255,0.38)";
+    ctx.fill();
+    ctx.strokeStyle = darkBg ? "rgba(255,255,255,0.28)" : "rgba(20,20,20,0.14)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x + 52, y + pillH / 2, 29, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = darkBg ? "rgba(255,255,255,0.2)" : "rgba(20,20,20,0.12)";
+    ctx.stroke();
+
+    ctx.fillStyle = ink;
+    ctx.font = "500 25px Arial, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(color.toUpperCase(), x + 98, y + pillH / 2 + 9);
+  });
+
+  waterMark(ctx, ink, w, h);
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -1422,6 +1550,7 @@ const draw: Record<
   editorial_gradient,
   steppedBands,
   horizonGrid,
+  aroundGlow,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
