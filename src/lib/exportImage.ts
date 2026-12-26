@@ -1,5 +1,3 @@
-import { hexToRgb } from "./colors";
-
 type Palettes = { name: string; color: string[] };
 
 export const IMAGE_TEMPLATES = [
@@ -15,6 +13,7 @@ export const IMAGE_TEMPLATES = [
   { id: "gradientCards", label: "GradientCards" },
   { id: "editorial_gradient", label: "Editorial Gradient" },
   { id: "steppedBands", label: "bands" },
+  { id: "horizonGrid", label: "Horizon" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -30,6 +29,7 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   gradientCards: [900, 1200],
   editorial_gradient: [1000, 1350],
   steppedBands: [1080, 1350],
+  horizonGrid: [1080, 1350],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -1261,6 +1261,105 @@ function steppedBands(
   waterMark(ctx, colors[0], w, h, "top-right");
 }
 
+function horizonGrid(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const colors = p.color;
+  const n = colors.length;
+  // light -> dark
+  const desc = [...colors].sort((a, b) => luminance(b) - luminance(a));
+  const asec = [...desc].reverse();
+  const avgLum = colors.reduce((s, c) => s + luminance(c), 0) / n;
+  const ink = avgLum > 0.45 ? "rgba(17,17,17,0.9)" : "rgba(255,255,255,0.95)";
+
+  // gradient: light top -> dark middle -> mid bottom -> every color blobbed in
+  const base = ctx.createLinearGradient(0, 0, 0, h);
+  base.addColorStop(0, desc[0]); // lightest at the top
+  base.addColorStop(0.28, desc[Math.min(1, n - 1)]); // second lightest
+  base.addColorStop(0.52, asec[0]); // darkest in the middle
+  base.addColorStop(0.78, asec[Math.min(1, n - 1)]); // second darkest
+  base.addColorStop(1, desc[Math.floor(n / 2)]); // mid tone at bottom
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+
+  desc.forEach((color, i) => {
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    const cx = w * (i % 2 === 0 ? 0.25 : 0.8);
+    const cy = h * (0.08 + t * 0.84);
+    const r = w * 0.85;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, color + "55"); // 33% opacity
+    g.addColorStop(1, color + "00"); // transparent
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+
+  // grid
+  ctx.strokeStyle =
+    avgLum > 0.45 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.13)";
+  ctx.lineWidth = 1; // 1px thin
+  const cell = w / 8;
+  for (let x = cell; x < w; x += cell) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0); // placed at top
+    ctx.lineTo(x, h); // drawn to bottom
+    ctx.stroke();
+  }
+
+  for (let y = cell; y < h; y += cell) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  // circles descending, max 4 per column then next column
+  const cols = Math.ceil(n / 4);
+  const colW = cols > 2 ? (w - 144) / cols : 320;
+  const rowH = 66;
+  const startY = h * 0.445;
+  ctx.textAlign = "left";
+  desc.forEach((color, i) => {
+    const col = Math.ceil(i / 4);
+    const row = i % 4;
+    const cx = 96 + col * colW;
+    const cy = startY + row * rowH;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 21, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle =
+      avgLum > 0.45 ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.font = "600 22px 'Courier New', monospace";
+    ctx.fillText(color.toUpperCase(), cx + 42, cy + 8);
+  });
+
+  // title
+  const words = p.name.trim().split(/\s+/);
+  let size = 150;
+  ctx.font = "800 " + size + "px Arial, sans-serif";
+  const widest = Math.max(...words.map((word) => ctx.measureText(word).width));
+  if (widest > w - 144) size = Math.floor(size * ((w - 144) / widest));
+  const lineH = size * 0.94;
+  const titleTop = h - 72 - lineH * words.length;
+  const tg = ctx.createLinearGradient(0, titleTop, 0, h - 60);
+  tg.addColorStop(0, ink);
+  tg.addColorStop(1, desc[0]);
+  ctx.fillStyle = tg;
+  ctx.font = "800 " + size + "px Arial, sans-serif";
+  words.forEach((word, i) => {
+    ctx.fillText(word, 68, titleTop + lineH * (i - 1));
+  });
+
+  waterMark(ctx, ink, w, h);
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -1277,6 +1376,7 @@ const draw: Record<
   gradientCards,
   editorial_gradient,
   steppedBands,
+  horizonGrid,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
