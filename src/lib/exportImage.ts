@@ -1269,19 +1269,17 @@ function horizonGrid(
 ) {
   const colors = p.color;
   const n = colors.length;
-  // light -> dark
   const desc = [...colors].sort((a, b) => luminance(b) - luminance(a));
   const asec = [...desc].reverse();
-  const avgLum = colors.reduce((s, c) => s + luminance(c), 0) / n;
+  const avgLum = colors.reduce((s, c) => s + luminance(c), 0) / n / 255;
   const ink = avgLum > 0.45 ? "rgba(17,17,17,0.9)" : "rgba(255,255,255,0.95)";
 
-  // gradient: light top -> dark middle -> mid bottom -> every color blobbed in
   const base = ctx.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, desc[0]); // lightest at the top
-  base.addColorStop(0.28, desc[Math.min(1, n - 1)]); // second lightest
-  base.addColorStop(0.52, asec[0]); // darkest in the middle
-  base.addColorStop(0.78, asec[Math.min(1, n - 1)]); // second darkest
-  base.addColorStop(1, desc[Math.floor(n / 2)]); // mid tone at bottom
+  base.addColorStop(0, desc[0]);
+  base.addColorStop(0.28, desc[Math.min(1, n - 1)]);
+  base.addColorStop(0.52, asec[0]);
+  base.addColorStop(0.78, asec[Math.min(1, n - 1)]);
+  base.addColorStop(1, desc[Math.floor(n / 2)]);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
 
@@ -1291,24 +1289,22 @@ function horizonGrid(
     const cy = h * (0.08 + t * 0.84);
     const r = w * 0.85;
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, color + "55"); // 33% opacity
-    g.addColorStop(1, color + "00"); // transparent
+    g.addColorStop(0, color + "55");
+    g.addColorStop(1, color + "00");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   });
 
-  // grid
   ctx.strokeStyle =
     avgLum > 0.45 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.13)";
-  ctx.lineWidth = 1; // 1px thin
+  ctx.lineWidth = 1;
   const cell = w / 8;
   for (let x = cell; x < w; x += cell) {
     ctx.beginPath();
-    ctx.moveTo(x, 0); // placed at top
-    ctx.lineTo(x, h); // drawn to bottom
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
     ctx.stroke();
   }
-
   for (let y = cell; y < h; y += cell) {
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -1316,45 +1312,94 @@ function horizonGrid(
     ctx.stroke();
   }
 
-  // circles descending, max 4 per column then next column
   const cols = Math.ceil(n / 4);
   const colW = cols > 2 ? (w - 144) / cols : 320;
   const rowH = 66;
   const startY = h * 0.445;
   ctx.textAlign = "left";
   desc.forEach((color, i) => {
-    const col = Math.ceil(i / 4);
+    const col = Math.floor(i / 4);
     const row = i % 4;
     const cx = 96 + col * colW;
     const cy = startY + row * rowH;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+    ctx.fillStyle = color + "59";
+    ctx.fill();
+
     ctx.beginPath();
     ctx.arc(cx, cy, 21, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.strokeStyle =
-      avgLum > 0.45 ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.35)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 1;
     ctx.stroke();
+
     ctx.fillStyle = ink;
     ctx.font = "600 22px 'Courier New', monospace";
-    ctx.fillText(color.toUpperCase(), cx + 42, cy + 8);
+    ctx.fillText(color.toUpperCase(), cx + 48, cy + 8);
   });
 
-  // title
+  // title: liquid glass
   const words = p.name.trim().split(/\s+/);
   let size = 150;
-  ctx.font = "800 " + size + "px Arial, sans-serif";
+  ctx.font = "500 " + size + "px Arial, sans-serif";
   const widest = Math.max(...words.map((word) => ctx.measureText(word).width));
   if (widest > w - 144) size = Math.floor(size * ((w - 144) / widest));
-  const lineH = size * 0.94;
-  const titleTop = h - 72 - lineH * words.length;
-  const tg = ctx.createLinearGradient(0, titleTop, 0, h - 60);
-  tg.addColorStop(0, ink);
-  tg.addColorStop(1, desc[0]);
-  ctx.fillStyle = tg;
-  ctx.font = "800 " + size + "px Arial, sans-serif";
+  const titleTop = startY + 4 * rowH + 28;
+  const maxTitleH = h - 90 - titleTop;
+  if (size * 1.05 * words.length > maxTitleH)
+    size = Math.floor(maxTitleH / (1.05 * words.length));
+  const lineH = size * 1.05;
+
+  const snapshot = document.createElement("canvas");
+  snapshot.width = w;
+  snapshot.height = h;
+  snapshot.getContext("2d")!.drawImage(ctx.canvas, 0, 0);
+
+  ctx.font = "500 " + size + "px Arial, sans-serif";
+  ctx.textAlign = "left";
   words.forEach((word, i) => {
-    ctx.fillText(word, 68, titleTop + lineH * (i - 1));
+    const y = titleTop + lineH * (i + 1);
+
+    const temp = document.createElement("canvas");
+    temp.width = w;
+    temp.height = h;
+    const t = temp.getContext("2d")!;
+    t.font = ctx.font;
+    t.textAlign = "left";
+
+    t.filter = "blur(18px) saturate(170%) brightness(1.18)";
+    t.drawImage(snapshot, 0, 0);
+    t.filter = "none";
+
+    t.globalCompositeOperation = "destination-in";
+    t.fillStyle = "#ffffff";
+    t.fillText(word, 68, y);
+
+    t.globalCompositeOperation = "source-atop";
+    const tint = t.createLinearGradient(0, y - size, 0, y);
+    tint.addColorStop(0, "rgba(255,255,255,0.38)");
+    tint.addColorStop(0.45, "rgba(255,255,255,0.10)");
+    tint.addColorStop(1, "rgba(255,255,255,0.22)");
+    t.fillStyle = tint;
+    t.fillRect(0, y - size, w, size * 1.2);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.28)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 7;
+    ctx.drawImage(temp, 0, 0);
+    ctx.restore();
+
+    const rim = ctx.createLinearGradient(0, y - size, 0, y);
+    rim.addColorStop(0, "rgba(255,255,255,0.95)");
+    rim.addColorStop(0.5, "rgba(255,255,255,0.18)");
+    rim.addColorStop(1, "rgba(255,255,255,0.65)");
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.3;
+    ctx.strokeText(word, 68, y);
   });
 
   waterMark(ctx, ink, w, h);
