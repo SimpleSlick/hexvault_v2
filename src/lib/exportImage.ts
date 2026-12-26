@@ -1,3 +1,5 @@
+import { hexToRgb } from "./colors";
+
 type Palettes = { name: string; color: string[] };
 
 export const IMAGE_TEMPLATES = [
@@ -12,6 +14,7 @@ export const IMAGE_TEMPLATES = [
   { id: "shards", label: "Shards" },
   { id: "gradientCards", label: "GradientCards" },
   { id: "editorial_gradient", label: "Editorial Gradient" },
+  { id: "steppedBands", label: "bands" },
 ] as const;
 
 const SIZES: Record<ImageTemplate, [number, number]> = {
@@ -26,6 +29,7 @@ const SIZES: Record<ImageTemplate, [number, number]> = {
   shards: [900, 1350],
   gradientCards: [900, 1200],
   editorial_gradient: [1000, 1350],
+  steppedBands: [1080, 1350],
 };
 
 export type ImageTemplate = (typeof IMAGE_TEMPLATES)[number]["id"];
@@ -1153,6 +1157,110 @@ function editorial_gradient(
   waterMark(ctx, "#111111", w, h);
 }
 
+function steppedBands(
+  ctx: CanvasRenderingContext2D,
+  p: Palettes,
+  w: number,
+  h: number,
+) {
+  const colors = p.color;
+  const n = colors.length;
+
+  // true relative luminance (0-1) and WCAG contrast ratio
+  const relLum = (hex: string) => {
+    const [r, g, b] = rgb(hex).map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => {
+    const [hi, lo] = [relLum(a), relLum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const isLight = (c: string) => relLum(c) > 0.18;
+  const mixed = colors.some(isLight) && !colors.every(isLight);
+
+  // mixed: best opposite-tone palette color. otherwise null = glass
+  const partner = (bg: string): string | null => {
+    if (!mixed) return null;
+    const pool = colors.filter((c) => isLight(c) !== isLight(bg));
+    const best = pool.reduce((a, b) => (ratio(bg, b) > ratio(bg, a) ? b : a));
+    return ratio(bg, best) >= 3 ? best : null;
+  };
+
+  const write = (
+    text: string,
+    x: number,
+    y: number,
+    bg: string,
+    big: boolean,
+  ) => {
+    const solid = partner(bg);
+    ctx.save();
+    if (solid) {
+      ctx.fillStyle = solid;
+      ctx.fillText(text, x, y);
+    } else {
+      const dark = isLight(bg); // light card gets dark glass
+      const tone = dark ? "17,17,17" : "255,255,255";
+      ctx.shadowColor = dark ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.40)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      ctx.fillStyle = `rgba(${tone},${big ? 0.56 : 0.8})`;
+      ctx.fillText(text, x, y);
+      if (big) {
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = `rgba(${tone},0.75)`;
+        ctx.lineWidth = 1.5;
+        ctx.strokeText(text, x, y);
+      }
+    }
+    ctx.restore();
+  };
+
+  const headerH = 100;
+  const bandH = (h - headerH) / n;
+  const step = Math.min(18, bandH * 0.08);
+  const patterns = [
+    [0, -1, -2, -1, 0, -1],
+    [0, 1, 0, -1, 0, 1],
+  ];
+
+  // each band is painted over the previous one with a stepped top edge
+  colors.forEach((color, i) => {
+    ctx.fillStyle = color;
+    if (i === 0) {
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    const y = headerH + i * bandH;
+    patterns[(i - 1) % 2].forEach((offset, s) => {
+      const left = Math.floor((w * s) / 6);
+      const top = Math.round(y + offset * step);
+      ctx.fillRect(left, top, Math.ceil(w / 6) + 1, h - top);
+    });
+  });
+
+  const titleSize = Math.min(112, bandH * 0.32);
+  const metaSize = Math.min(28, bandH * 0.11);
+  const blockH = titleSize + metaSize * 3.3;
+  ctx.textAlign = "left";
+
+  colors.forEach((color, i) => {
+    const centerY = headerH + i * bandH + bandH / 2;
+    const hex = color.toUpperCase();
+
+    ctx.font = `800 ${titleSize}px Sniglet, 'Arial Rounded MT Bold', sans-serif`;
+    write(hex, 56, centerY + titleSize * 0.35, color, true);
+  });
+
+  ctx.font = "400 26px Silkscreen, 'Courier New', monospace";
+  write(p.name, 56, 66, colors[0], false);
+
+  waterMark(ctx, colors[0], w, h, "top-right");
+}
+
 const draw: Record<
   ImageTemplate,
   (ctx: CanvasRenderingContext2D, p: Palettes, w: number, h: number) => void
@@ -1168,6 +1276,7 @@ const draw: Record<
   shards,
   gradientCards,
   editorial_gradient,
+  steppedBands,
 };
 
 export async function downloadImage(p: Palettes, template: ImageTemplate) {
@@ -1175,6 +1284,8 @@ export async function downloadImage(p: Palettes, template: ImageTemplate) {
     document.fonts.load("700 64px 'Space Grotesk'"),
     document.fonts.load("800 52px Orbitron"),
     document.fonts.load("900 44px 'Roboto Slab'"),
+    document.fonts.load("800 112px Sniglet"),
+    document.fonts.load("400 28px Silkscreen"),
   ]);
   const canvas = document.createElement("canvas");
   const [width, height] = SIZES[template];
