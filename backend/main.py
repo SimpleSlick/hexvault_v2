@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routers import auth, palette, saved, settings, collections, subscriptions
+from routers import auth, palette, saved, settings, collections, subscriptions, export
 
 app = FastAPI(title="HexVault_v2")
 
@@ -19,6 +19,8 @@ app.include_router(saved.router)
 app.include_router(settings.router)
 app.include_router(collections.router)
 app.include_router(subscriptions.router)
+app.include_router(export.router)
+
 @app.get("/")
 def root():
     return{"message": "Hexvault v2 backend running"}
