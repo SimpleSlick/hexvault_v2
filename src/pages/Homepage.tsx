@@ -53,6 +53,9 @@ export default function HomePage() {
     i: number;
     side: "before" | "after";
   } | null>(null);
+  const [dropPaletteId, setDropPaletteId] = useState<number | "new" | null>(
+    null,
+  );
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
@@ -122,6 +125,50 @@ export default function HomePage() {
     setOver(null);
   };
 
+  const endDrag = () => {
+    setDragIndex(null);
+    setOver(null);
+    setDropPaletteId(null);
+  };
+
+  const dropOnPalette = (targetId: number) => {
+    if (dragIndex === null || targetId === active.id) return endDrag();
+    const hex = active.color[dragIndex];
+    setPalettes((prev) =>
+      prev.map((p) => {
+        if (p.id === active.id)
+          return { ...p, color: p.color.filter((_, j) => j !== dragIndex) };
+        if (p.id === targetId) return { ...p, color: [...p.color, hex] };
+        return p;
+      }),
+    );
+    toast("Color moved", hex);
+    endDrag();
+  };
+
+  const dropOnNewPalette = () => {
+    if (dragIndex === null) return endDrag();
+    const hex = active.color[dragIndex];
+    const p: Palette = {
+      id: Date.now(),
+      name: "Untitled",
+      description: "",
+      color: [hex],
+      tags: [],
+      source: "",
+    };
+    setPalettes((prev) => [
+      p,
+      ...prev.map((x) =>
+        x.id === active.id
+          ? { ...x, color: x.color.filter((_, j) => j !== dragIndex) }
+          : x,
+      ),
+    ]);
+    toast("New palette created", hex);
+    endDrag();
+  };
+
   if (!active) return null;
 
   return (
@@ -141,26 +188,81 @@ export default function HomePage() {
             setEditingPalette(null);
             setShowModal(true);
           }}
-          style={{ height: 162, width: 64 }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDropPaletteId("new");
+          }}
+          onDragLeave={() => setDropPaletteId(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            dropOnNewPalette();
+          }}
+          style={{
+            height: 162,
+            width: 64,
+            borderColor: dropPaletteId === "new" ? "#a78bfa" : undefined,
+            background:
+              dropPaletteId === "new" ? "rgba(139,92,246,0.25)" : undefined,
+            boxShadow:
+              dropPaletteId === "new"
+                ? "0 0 24px rgba(139,92,246,0.6)"
+                : undefined,
+          }}
           className="flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/25 bg-[#222228] text-2xl text-white/50 hover:border-violet-400/70 hover:text-white"
         >
-          +
+          {dragIndex !== null ? "＋" : "+"}
         </button>
 
         {palettes.map((p) => (
-          <PaletteCard
+          <div
             key={p.id}
-            name={p.name}
-            colors={p.color}
-            active={p.id === active.id}
-            onSelect={() => setActiveId(p.id)}
-            onEdit={(field) => {
-              setEditingPalette(p);
-              setEditField(field);
-              setShowModal(true);
+            onDragOver={(e) => {
+              if (p.id === active.id) return;
+              e.preventDefault();
+              setDropPaletteId(p.id);
+              setOver(null);
             }}
-            onDelete={() => deletePalette(p.id)}
-          />
+            onDragLeave={() => setDropPaletteId(null)}
+            onDrop={(e) => {
+              e.preventDefault();
+              dropOnPalette(p.id);
+            }}
+            className="relative shrink-0 rounded-2xl transition"
+            style={{
+              outline:
+                dropPaletteId === p.id
+                  ? "2px solid #a78bfa"
+                  : "2px solid transparent",
+              outlineOffset: 3,
+              boxShadow:
+                dropPaletteId === p.id
+                  ? "0 0 28px rgba(139,92,246,0.55)"
+                  : "none",
+              transform: dropPaletteId === p.id ? "scale(1.03)" : "none",
+            }}
+          >
+            <PaletteCard
+              name={p.name}
+              colors={p.color}
+              active={p.id === active.id}
+              onSelect={() => setActiveId(p.id)}
+              onEdit={(field) => {
+                setEditingPalette(p);
+                setEditField(field);
+                setShowModal(true);
+              }}
+              onDelete={() => deletePalette(p.id)}
+            />
+
+            {dragIndex !== null && p.id !== active.id && (
+              <div
+                className="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-lg bg-black/55 px-2 py-1 text-center text-white/90 backdrop-blur-md"
+                style={{ fontSize: 11 }}
+              >
+                Drop to move here
+              </div>
+            )}
+          </div>
         ))}
       </div>
 
