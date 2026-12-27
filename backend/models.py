@@ -78,6 +78,9 @@ class SubsPlan(SQLModel, table=True):
     allowed_design_exports: list = Field(default_factory=list, sa_column=Column(JSONB))
     allowed_file_formats: list = Field(default_factory=list, sa_column=Column(JSONB))
     max_user_palette_creation: int
+    allowed_image_templates: list = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=True)
+    )
 
 class Subscription(SQLModel, table=True):
     __tablename__ = "subscriptions"
