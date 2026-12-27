@@ -48,6 +48,11 @@ export default function HomePage() {
   const [pageMenu, setPageMenu] = useState<{ x: number; y: number } | null>(
     null,
   );
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [over, setOver] = useState<{
+    i: number;
+    side: "before" | "after";
+  } | null>(null);
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
@@ -105,6 +110,18 @@ export default function HomePage() {
     toast("Added color to new palette", hex);
   };
 
+  const dropColor = () => {
+    if (dragIndex === null || !over) return;
+    const next = [...active.color];
+    const [moved] = next.splice(dragIndex, 1);
+    let insertAt = over.i + (over.side === "after" ? 1 : 0);
+    if (dragIndex < insertAt) insertAt--;
+    next.splice(insertAt, 0, moved);
+    updateActiveColors(next);
+    setDragIndex(null);
+    setOver(null);
+  };
+
   if (!active) return null;
 
   return (
@@ -157,6 +174,15 @@ export default function HomePage() {
             hex={hex}
             onAddToCurrent={addToCurrent}
             onAddToNewPalette={addToNewPalette}
+            isDragging={dragIndex === i}
+            dropSide={over?.i === i ? over.side : null}
+            onDragStart={() => setDragIndex(i)}
+            onDragOverCard={(side) => setOver({ i, side })}
+            onDropCard={dropColor}
+            onDragEnd={() => {
+              setDragIndex(null);
+              setOver(null);
+            }}
             onChange={(next) => {
               const nextColors = [...active.color];
               nextColors[i] = next;
@@ -219,15 +245,19 @@ export default function HomePage() {
       )}
 
       {pageMenu && (
-  <PaletteContextMenu
-    x={pageMenu.x}
-    y={pageMenu.y}
-    palette={active}
-    onClose={() => setPageMenu(null)}
-    onPick={(field) => { setEditingPalette(active); setEditField(field); setShowModal(true); }}
-    onDelete={() => deletePalette(active.id)}
-  />
-)}
+        <PaletteContextMenu
+          x={pageMenu.x}
+          y={pageMenu.y}
+          palette={active}
+          onClose={() => setPageMenu(null)}
+          onPick={(field) => {
+            setEditingPalette(active);
+            setEditField(field);
+            setShowModal(true);
+          }}
+          onDelete={() => deletePalette(active.id)}
+        />
+      )}
     </div>
   );
 }

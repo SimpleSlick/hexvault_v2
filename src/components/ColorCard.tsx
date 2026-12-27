@@ -12,6 +12,13 @@ type Props = {
   onDelete: () => void;
   onAddToCurrent?: (hex: string) => void;
   onAddToNewPalette?: (hex: string) => void;
+  // drag and drop
+  isDragging?: boolean;
+  dropSide?: "before" | "after" | null;
+  onDragStart?: () => void;
+  onDragOverCard?: (side: "before" | "after") => void;
+  onDropCard?: () => void;
+  onDragEnd?: () => void;
 };
 
 export default function ColorCard({
@@ -20,6 +27,12 @@ export default function ColorCard({
   onDelete,
   onAddToCurrent,
   onAddToNewPalette,
+  isDragging,
+  dropSide,
+  onDragStart,
+  onDragOverCard,
+  onDropCard,
+  onDragEnd,
 }: Props) {
   const hex = parseColor(rawHex)?.hex ?? "#808080";
   const [editing, setEditing] = useState(false);
@@ -33,7 +46,7 @@ export default function ColorCard({
   const isBright = isBrightColor(hex);
 
   const commit = () => {
-    const parsed = parseColor(draft); // accepts 901adb / rgb() / hsl() / hsv()
+    const parsed = parseColor(draft);
     if (parsed) onChange(parsed.hex);
     setEditing(false);
   };
@@ -50,7 +63,6 @@ export default function ColorCard({
     doCopy();
   };
 
-  // MENU ACTIONS
   const handleAction = (action: ColorAction) => {
     if (action === "edit") {
       setPicker({ x: menu?.x ?? 200, y: menu?.y ?? 200 });
@@ -85,120 +97,158 @@ export default function ColorCard({
 
   return (
     <>
-      <div
-        className="group relative overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1"
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setMenu({ x: e.clientX, y: e.clientY });
-        }}
-        style={{
-          height: 180,
-          background: `linear-gradient(160deg, ${hex} 0%, ${hex}dd 55%, ${hex}aa 100%)`,
-          boxShadow: isBright
-            ? "inset 0 0 0 1px rgba(0,0,0,0.10), 0 10px 24px rgba(0,0,0,0.35)"
-            : "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.12), 0 10px 24px rgba(0,0,0,0.35)",
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.boxShadow = `inset 0 0 0 1px rgba(255,255,255,0.18), 0 18px 40px ${hex}66, 0 10px 24px rgba(0,0,0,0.35)`;
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.boxShadow = isBright
-            ? "inset 0 0 0 1px rgba(0,0,0,0.10), 0 10px 24px rgba(0,0,0,0.35)"
-            : "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.12), 0 10px 24px rgba(0,0,0,0.35)";
-        }}
-      >
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: isBright
-              ? "linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.10) 100%)"
-              : "radial-gradient(90% 70% at 20% 0%, rgba(255,255,255,0.28) 0%, transparent 55%), linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.18) 100%)",
-          }}
-        />
-
-        <p
-          className="pointer-events-none absolute left-3 top-2.5 select-none font-mono font-black uppercase leading-none tracking-tighter"
-          style={{
-            fontSize: 32,
-            color: isBright ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.45)",
-            textShadow: isBright ? "none" : "0 1px 12px rgba(255,255,255,0.25)",
-          }}
-        >
-          {hex.replace("#", "")}
-        </p>
-
-        <div className="absolute right-2 top-2 flex gap-1.5">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              const rect = e.currentTarget.getBoundingClientRect();
-              setPicker({ x: rect.left - 200, y: rect.bottom + 8 });
+      <div className="relative">
+        {/* insertion line */}
+        {dropSide && !isDragging && (
+          <div
+            className="pointer-events-none absolute top-0 z-10 h-full rounded-full bg-white"
+            style={{
+              width: 3,
+              left: dropSide === "before" ? -7 : "auto",
+              right: dropSide === "after" ? -7 : "auto",
+              boxShadow: "0 0 12px rgba(255,255,255,0.9)",
             }}
-            className={glassBtn}
-            style={glassStyle}
-            title="Pick colour"
-          >
-            <Pipette size={13} />
-          </button>
-          <button
-            onClick={copy}
-            className={glassBtn}
-            style={glassStyle}
-            title="Copy hex"
-          >
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-          </button>
-        </div>
+          />
+        )}
 
         <div
-          className="absolute inset-x-2 bottom-2 rounded-xl px-3 py-2.5"
-          style={glassStyle}
+          draggable={!editing}
+          onDragStart={(e) => {
+            e.dataTransfer.effectAllowed = "move";
+            onDragStart?.();
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            const rect = e.currentTarget.getBoundingClientRect();
+            const side =
+              e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+            onDragOverCard?.(side);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            onDropCard?.();
+          }}
+          onDragEnd={() => onDragEnd?.()}
+          className="group relative cursor-grab overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1 active:cursor-grabbing"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setMenu({ x: e.clientX, y: e.clientY });
+          }}
+          style={{
+            height: 180,
+            opacity: isDragging ? 0.4 : 1,
+            background: `linear-gradient(160deg, ${hex} 0%, ${hex}dd 55%, ${hex}aa 100%)`,
+            boxShadow: isBright
+              ? "inset 0 0 0 1px rgba(0,0,0,0.10), 0 10px 24px rgba(0,0,0,0.35)"
+              : "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.12), 0 10px 24px rgba(0,0,0,0.35)",
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.boxShadow = `inset 0 0 0 1px rgba(255,255,255,0.18), 0 18px 40px ${hex}66, 0 10px 24px rgba(0,0,0,0.35)`;
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.boxShadow = isBright
+              ? "inset 0 0 0 1px rgba(0,0,0,0.10), 0 10px 24px rgba(0,0,0,0.35)"
+              : "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.12), 0 10px 24px rgba(0,0,0,0.35)";
+          }}
         >
-          {editing ? (
-            <input
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commit}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commit();
-                if (e.key === "Escape") setEditing(false);
-              }}
-              placeholder="Enter the color value"
-              className="w-full bg-transparent font-mono font-bold text-white outline-none placeholder:text-white/50"
-              style={{ fontSize: 15 }}
-            />
-          ) : (
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: isBright
+                ? "linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.10) 100%)"
+                : "radial-gradient(90% 70% at 20% 0%, rgba(255,255,255,0.28) 0%, transparent 55%), linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.18) 100%)",
+            }}
+          />
+
+          <p
+            className="pointer-events-none absolute left-3 top-2.5 select-none font-mono font-black uppercase leading-none tracking-tighter"
+            style={{
+              fontSize: 32,
+              color: isBright ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.45)",
+              textShadow: isBright ? "none" : "0 1px 12px rgba(255,255,255,0.25)",
+            }}
+          >
+            {hex.replace("#", "")}
+          </p>
+
+          <div className="absolute right-2 top-2 flex gap-1.5">
             <button
-              onClick={() => {
-                setDraft(hex);
-                setEditing(true);
+              draggable={false}
+              onClick={(e) => {
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                setPicker({ x: rect.left - 200, y: rect.bottom + 8 });
               }}
-              className="block text-left"
-              title="Click to edit"
+              className={glassBtn}
+              style={glassStyle}
+              title="Pick colour"
             >
-              <span
-                className="block font-mono font-bold uppercase leading-none tracking-wide text-white"
-                style={{
-                  fontSize: 17,
-                  textShadow: "0 1px 6px rgba(0,0,0,0.35)",
-                }}
-              >
-                {hex}
-              </span>
-              <span
-                className="mt-1 block leading-none tracking-wide text-white/70"
-                style={{ fontSize: 9 }}
-              >
-                rgb({r}, {g}, {b})
-              </span>
+              <Pipette size={13} />
             </button>
-          )}
+            <button
+              draggable={false}
+              onClick={copy}
+              className={glassBtn}
+              style={glassStyle}
+              title="Copy hex"
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />}
+            </button>
+          </div>
+
+          <div
+            className="absolute inset-x-2 bottom-2 rounded-xl px-3 py-2.5"
+            style={glassStyle}
+          >
+            {editing ? (
+              <input
+                autoFocus
+                draggable={false}
+                onDragStart={(e) => e.preventDefault()}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={commit}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commit();
+                  if (e.key === "Escape") setEditing(false);
+                }}
+                placeholder="Enter the color value"
+                className="w-full bg-transparent font-mono font-bold text-white outline-none placeholder:text-white/50"
+                style={{ fontSize: 15 }}
+              />
+            ) : (
+              <button
+                draggable={false}
+                onClick={() => {
+                  setDraft(hex);
+                  setEditing(true);
+                }}
+                className="block text-left"
+                title="Click to edit"
+              >
+                <span
+                  className="block font-mono font-bold uppercase leading-none tracking-wide text-white"
+                  style={{
+                    fontSize: 17,
+                    textShadow: "0 1px 6px rgba(0,0,0,0.35)",
+                  }}
+                >
+                  {hex}
+                </span>
+                <span
+                  className="mt-1 block leading-none tracking-wide text-white/70"
+                  style={{ fontSize: 9 }}
+                >
+                  rgb({r}, {g}, {b})
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* MOUNTED MENU - OUTSIDE card, else overflow-hidden clips it */}
       {menu && (
         <ColorContextMenu
           x={menu.x}
@@ -218,7 +268,6 @@ export default function ColorCard({
         />
       )}
 
-      {/* MORE INFO */}
       {showInfo && (
         <ColorInfoModal
           hex={hex}
