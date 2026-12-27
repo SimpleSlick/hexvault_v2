@@ -4,6 +4,7 @@ from datetime import datetime, timezone, timedelta
 
 from models import SubsPlan, Subscription
 from database import get_session
+from services.limits import check_colors_per_palette
 
 router = APIRouter(prefix="/subscription", tags=["Subscriptions"])
 
@@ -160,3 +161,7 @@ def cancel(
     session.refresh(free_sub)
 
     return {"message": "cancelled moved back to free", "subscription": free_sub}
+
+@router.post("/check/colors-per-palette")
+def check_colors(user_id: int, data: dict, session: Session = Depends(get_session)):
+    return check_colors_per_palette(user_id, data.get("color_count", 0), session)
