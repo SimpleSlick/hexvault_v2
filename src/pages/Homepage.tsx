@@ -56,6 +56,11 @@ export default function HomePage() {
   const [dropPaletteId, setDropPaletteId] = useState<number | "new" | null>(
     null,
   );
+  const [dragPaletteIndex, setDragPaletteIndex] = useState<number | null>(null);
+  const [overPalette, setOverPalette] = useState<{
+    i: number;
+    side: "before" | "after";
+  } | null>(null);
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
@@ -113,22 +118,21 @@ export default function HomePage() {
     toast("Added color to new palette", hex);
   };
 
+  const endDrag = () => {
+    setDragIndex(null);
+    setOver(null);
+    setDropPaletteId(null);
+  };
+
   const dropColor = () => {
-    if (dragIndex === null || !over) return;
+    if (dragIndex === null || !over) return endDrag();
     const next = [...active.color];
     const [moved] = next.splice(dragIndex, 1);
     let insertAt = over.i + (over.side === "after" ? 1 : 0);
     if (dragIndex < insertAt) insertAt--;
     next.splice(insertAt, 0, moved);
     updateActiveColors(next);
-    setDragIndex(null);
-    setOver(null);
-  };
-
-  const endDrag = () => {
-    setDragIndex(null);
-    setOver(null);
-    setDropPaletteId(null);
+    endDrag();
   };
 
   const dropOnPalette = (targetId: number) => {
@@ -169,6 +173,18 @@ export default function HomePage() {
     endDrag();
   };
 
+  const dropPaletteCard = () => {
+    if (dragPaletteIndex === null || !overPalette) return;
+    const next = [...palettes];
+    const [moved] = next.splice(dragPaletteIndex, 1);
+    let insertAt = overPalette.i + (overPalette.side === "after" ? 1 : 0);
+    if (dragPaletteIndex < insertAt) insertAt--;
+    next.splice(insertAt, 0, moved);
+    setPalettes(next);
+    setDragPaletteIndex(null);
+    setOverPalette(null);
+  };
+
   if (!active) return null;
 
   return (
@@ -181,7 +197,6 @@ export default function HomePage() {
     >
       <Toast />
 
-      {/* TOP STRIP */}
       <div className="flex gap-3 overflow-x-auto pb-2">
         <button
           onClick={() => {
@@ -189,6 +204,8 @@ export default function HomePage() {
             setShowModal(true);
           }}
           onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("application/x-hexvault-palette"))
+              return;
             e.preventDefault();
             setDropPaletteId("new");
           }}
@@ -208,15 +225,19 @@ export default function HomePage() {
                 ? "0 0 24px rgba(139,92,246,0.6)"
                 : undefined,
           }}
-          className="flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/25 bg-[#222228] text-2xl text-white/50 hover:border-violet-400/70 hover:text-white"
+          className="flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/25 bg-[#222228] text-2xl text-white/50 transition hover:border-violet-400/70 hover:text-white"
         >
           {dragIndex !== null ? "＋" : "+"}
         </button>
 
-        {palettes.map((p) => (
+        {palettes.map((p, pi) => (
           <div
             key={p.id}
             onDragOver={(e) => {
+              if (
+                e.dataTransfer.types.includes("application/x-hexvault-palette")
+              )
+                return;
               if (p.id === active.id) return;
               e.preventDefault();
               setDropPaletteId(p.id);
@@ -245,6 +266,16 @@ export default function HomePage() {
               name={p.name}
               colors={p.color}
               active={p.id === active.id}
+              paletteData={{ id: p.id, name: p.name, color: p.color }}
+              isDragging={dragPaletteIndex === pi}
+              dropSide={overPalette?.i === pi ? overPalette.side : null}
+              onDragStart={() => setDragPaletteIndex(pi)}
+              onDragOverCard={(side) => setOverPalette({ i: pi, side })}
+              onDropCard={dropPaletteCard}
+              onDragEnd={() => {
+                setDragPaletteIndex(null);
+                setOverPalette(null);
+              }}
               onSelect={() => setActiveId(p.id)}
               onEdit={(field) => {
                 setEditingPalette(p);
@@ -253,7 +284,6 @@ export default function HomePage() {
               }}
               onDelete={() => deletePalette(p.id)}
             />
-
             {dragIndex !== null && p.id !== active.id && (
               <div
                 className="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-lg bg-black/55 px-2 py-1 text-center text-white/90 backdrop-blur-md"
@@ -268,7 +298,6 @@ export default function HomePage() {
 
       <div className="my-5 h-px bg-white/10" />
 
-      {/* MAIN COLORS */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {active.color.map((hex, i) => (
           <ColorCard
@@ -279,12 +308,12 @@ export default function HomePage() {
             isDragging={dragIndex === i}
             dropSide={over?.i === i ? over.side : null}
             onDragStart={() => setDragIndex(i)}
-            onDragOverCard={(side) => setOver({ i, side })}
-            onDropCard={dropColor}
-            onDragEnd={() => {
-              setDragIndex(null);
-              setOver(null);
+            onDragOverCard={(side) => {
+              setOver({ i, side });
+              setDropPaletteId(null);
             }}
+            onDropCard={dropColor}
+            onDragEnd={endDrag}
             onChange={(next) => {
               const nextColors = [...active.color];
               nextColors[i] = next;
@@ -335,7 +364,6 @@ export default function HomePage() {
           initialFocus={editField}
         />
       )}
-
       {showColorModal && (
         <AddColorModal
           onClose={() => setShowColorModal(false)}
@@ -345,7 +373,6 @@ export default function HomePage() {
           }}
         />
       )}
-
       {pageMenu && (
         <PaletteContextMenu
           x={pageMenu.x}

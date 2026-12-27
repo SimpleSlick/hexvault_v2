@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileDown, Download, Copy, Package, Check } from "lucide-react";
 import { FORMATS, preview, download, type Format } from "../lib/export";
 import { toast } from "../components/Toast";
@@ -65,11 +65,35 @@ const violet: React.CSSProperties = {
 };
 
 export default function ExportFile() {
+  const [palettes, setPalettes] = useState(PALETTES);
   const [id, setId] = useState(2);
   const [format, setFormat] = useState<Format>("css");
   const [fileName, setFileName] = useState("");
   const [copied, setCopied] = useState(false);
-  const palette = PALETTES.find((p) => p.id === id) ?? PALETTES[0];
+
+  useEffect(() => {
+    const apply = (p: any) => {
+      if (!p?.id || !Array.isArray(p.color)) return;
+      setPalettes((prev) =>
+        prev.some((x) => x.id === p.id)
+          ? prev.map((x) => (x.id === p.id ? p : x))
+          : [p, ...prev],
+      );
+      setId(p.id);
+      setFileName("");
+    };
+    const saved = localStorage.getItem("hexvault-export-palette");
+    if (saved) {
+      try {
+        apply(JSON.parse(saved));
+      } catch {}
+    }
+    const onDrop = (e: Event) => apply((e as CustomEvent).detail);
+    window.addEventListener("hexvault-export-palette", onDrop);
+    return () => window.removeEventListener("hexvault-export-palette", onDrop);
+  }, []);
+
+  const palette = palettes.find((p) => p.id === id) ?? palettes[0];
   const named = { ...palette, name: fileName.trim() || palette.name };
   const text = preview(named, format);
   const size = text ? new Blob([text]).size : format === "act" ? 772 : 0;
@@ -91,7 +115,6 @@ export default function ExportFile() {
         Export any palette as a file, code or design-tool swatches.
       </p>
 
-      {/* HERO STRIP - hover expands, click copies */}
       <div
         className="mt-6 flex overflow-hidden rounded-3xl"
         style={{ height: 150, ...glass, padding: 6, gap: 6 }}
@@ -108,10 +131,11 @@ export default function ExportFile() {
             style={{ background: c }}
           >
             <span
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text- text-white opacity-0 transition group-hover:opacity-100"
+              className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-white opacity-0 transition group-hover:opacity-100"
               style={{
                 background: "rgba(0,0,0,0.45)",
                 backdropFilter: "blur(8px)",
+                fontSize: 11,
               }}
             >
               {c}
@@ -120,9 +144,8 @@ export default function ExportFile() {
         ))}
       </div>
 
-      {/* palette picker */}
       <div className="mt-4 flex gap-3">
-        {PALETTES.map((p) => (
+        {palettes.map((p) => (
           <button
             key={p.id}
             onClick={() => setId(p.id)}
@@ -147,7 +170,6 @@ export default function ExportFile() {
           </button>
         ))}
 
-        {/* filename */}
         <div className="flex-1 rounded-2xl p-3" style={glass}>
           <label className="text-xs text-white/45">File name</label>
           <div className="mt-1.5 flex items-center gap-1">
@@ -168,7 +190,6 @@ export default function ExportFile() {
         </div>
       </div>
 
-      {/* formats grouped */}
       {GROUPS.map((g) => (
         <div key={g.title} className="mt-5">
           <p className="mb-2 text-xs font-medium uppercase tracking-wider text-white/40">
@@ -185,14 +206,15 @@ export default function ExportFile() {
                 <span className="block font-mono text-sm font-semibold uppercase">
                   .{f}
                 </span>
-                <span className="block text- text-white/55">{use}</span>
+                <span className="block text-white/55" style={{ fontSize: 11 }}>
+                  {use}
+                </span>
               </button>
             ))}
           </div>
         </div>
       ))}
 
-      {/* preview */}
       <div className="relative mt-5 rounded-2xl p-4" style={glass}>
         {text ? (
           <>
@@ -223,7 +245,6 @@ export default function ExportFile() {
         )}
       </div>
 
-      {/* actions */}
       <div className="mt-4 flex gap-3">
         <button
           onClick={() => {

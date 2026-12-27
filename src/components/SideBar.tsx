@@ -26,7 +26,7 @@ const ICONS: Record<string, any> = {
   search: Search,
   collections: Layers,
   saved: Bookmark,
-  export: FileDown
+  export: FileDown,
 };
 
 export default function SideBar({
@@ -35,17 +35,14 @@ export default function SideBar({
   onToggle,
   onNavigate,
 }: Props) {
-  // Expand = slow + soft, Collapse = fast + snappy - like Meta AI
-  // Labels: on collapse fade FIRST (0ms), on expand fade AFTER (140ms) sidebar grows
   const labelDelay = collapsed ? "0ms" : "140ms";
   const labelStyle = { transitionDelay: labelDelay } as React.CSSProperties;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [exportOver, setExportOver] = useState(false);
 
   return (
     <aside
-      className={`relative z-20 flex h-screen shrink-0 flex-col overflow-hidden ${
-        collapsed ? "w-14" : "w-60"
-      }`}
+      className={`relative z-20 flex h-screen shrink-0 flex-col overflow-hidden ${collapsed ? "w-14" : "w-60"}`}
       style={{
         transition: "width 380ms cubic-bezier(0.22, 1, 0.36, 1)",
         background:
@@ -57,7 +54,6 @@ export default function SideBar({
           "inset 0 1px 0 rgba(255,255,255,0.18), 12px 0 32px rgba(0,0,0,0.25)",
       }}
     >
-      {/* Header */}
       <div className="flex items-center h-14 px-3 shrink-0">
         <button onClick={onToggle} className="flex items-center gap-2 min-w-0">
           <span className="relative grid place-items-center w-8 h-8 shrink-0">
@@ -69,9 +65,7 @@ export default function SideBar({
           </span>
           <span
             style={labelStyle}
-            className={`text-lg font-bold whitespace-nowrap overflow-hidden transition-[width,opacity] duration-200 ${
-              collapsed ? "w-0 opacity-0" : "w-32 opacity-100"
-            }`}
+            className={`text-lg font-bold whitespace-nowrap overflow-hidden transition-[width,opacity] duration-200 ${collapsed ? "w-0 opacity-0" : "w-32 opacity-100"}`}
           >
             HexVault
           </span>
@@ -79,64 +73,94 @@ export default function SideBar({
         <button
           onClick={onToggle}
           style={labelStyle}
-          className={`ml-auto text-zinc-500 hover:text-white hover:bg-white/10 rounded-md shrink-0 overflow-hidden transition-[width,opacity] duration-200 ${
-            collapsed
-              ? "w-0 opacity-0"
-              : "w-7 h-7 grid place-items-center opacity-100"
-          }`}
+          className={`ml-auto text-zinc-500 hover:text-white hover:bg-white/10 rounded-md shrink-0 overflow-hidden transition-[width,opacity] duration-200 ${collapsed ? "w-0 opacity-0" : "w-7 h-7 grid place-items-center opacity-100"}`}
         >
           <PanelLeft className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Nav */}
       <div className="flex flex-col gap-1 px-2">
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.icon];
           const isActive = active === item.id;
+          const isExportOver = item.id === "export" && exportOver;
           return (
             <button
               key={item.id}
               onClick={() => onNavigate(item.id)}
               title={item.label}
+              onDragOver={(e) => {
+                if (item.id !== "export") return;
+                if (
+                  !e.dataTransfer.types.includes(
+                    "application/x-hexvault-palette",
+                  )
+                )
+                  return;
+                e.preventDefault();
+                setExportOver(true);
+              }}
+              onDragLeave={() => setExportOver(false)}
+              onDrop={(e) => {
+                if (item.id !== "export") return;
+                e.preventDefault();
+                setExportOver(false);
+                const raw = e.dataTransfer.getData(
+                  "application/x-hexvault-palette",
+                );
+                if (!raw) return;
+                localStorage.setItem("hexvault-export-palette", raw);
+                window.dispatchEvent(
+                  new CustomEvent("hexvault-export-palette", {
+                    detail: JSON.parse(raw),
+                  }),
+                );
+                onNavigate("export");
+              }}
               className={`flex h-10 shrink-0 items-center rounded-xl px-3 text-sm transition-all duration-200 ${
-                isActive
+                isActive || isExportOver
                   ? "text-white"
                   : "text-zinc-300 hover:bg-white/[0.07] hover:text-white"
               }`}
               style={
-                isActive
+                isExportOver
                   ? {
                       background:
-                        "linear-gradient(135deg, rgba(139,92,246,0.55), rgba(109,40,217,0.38))",
+                        "linear-gradient(135deg, rgba(167,139,250,0.75), rgba(124,58,237,0.55))",
                       backdropFilter: "blur(20px) saturate(180%)",
                       WebkitBackdropFilter: "blur(20px) saturate(180%)",
-                      border: "1px solid rgba(255,255,255,0.28)",
+                      border: "1px solid rgba(255,255,255,0.45)",
                       boxShadow:
-                        "inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 24px rgba(124,58,237,0.35)",
+                        "inset 0 1px 0 rgba(255,255,255,0.45), 0 0 24px rgba(139,92,246,0.65)",
+                      transform: "scale(1.03)",
                     }
-                  : { border: "1px solid transparent" }
+                  : isActive
+                    ? {
+                        background:
+                          "linear-gradient(135deg, rgba(139,92,246,0.55), rgba(109,40,217,0.38))",
+                        backdropFilter: "blur(20px) saturate(180%)",
+                        WebkitBackdropFilter: "blur(20px) saturate(180%)",
+                        border: "1px solid rgba(255,255,255,0.28)",
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 24px rgba(124,58,237,0.35)",
+                      }
+                    : { border: "1px solid transparent" }
               }
             >
               <Icon className="w-5 h-5 shrink-0" />
               <span
                 style={labelStyle}
-                className={`whitespace-nowrap overflow-hidden transition-[width,opacity,margin] duration-200 ${
-                  collapsed ? "w-0 opacity-0 ml-0" : "w-32 opacity-100 ml-3"
-                }`}
+                className={`whitespace-nowrap overflow-hidden transition-[width,opacity,margin] duration-200 ${collapsed ? "w-0 opacity-0 ml-0" : "w-32 opacity-100 ml-3"}`}
               >
-                {item.label}
+                {isExportOver ? "Drop to export" : item.label}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* History list */}
       <div
-        className={`flex flex-col flex-1 min-h-0 px-2 pt-5 overflow-hidden transition-opacity duration-200 ${
-          collapsed ? "opacity-0" : "opacity-100"
-        }`}
+        className={`flex flex-col flex-1 min-h-0 px-2 pt-5 overflow-hidden transition-opacity duration-200 ${collapsed ? "opacity-0" : "opacity-100"}`}
         style={{ transitionDelay: labelDelay }}
       >
         <p className="px-3 pb-2 text-xs text-zinc-500 font-medium whitespace-nowrap">
@@ -165,14 +189,9 @@ export default function SideBar({
         </div>
       </div>
 
-      {/* Bottom - account + 3 dot right side */}
       <div className="shrink-0 border-t border-white/5">
         <div
-          className={`flex px-3 py-2.5 ${
-            collapsed
-              ? "flex-col items-center gap-1.5"
-              : "flex-row items-center gap-2.5"
-          }`}
+          className={`flex px-3 py-2.5 ${collapsed ? "flex-col items-center gap-1.5" : "flex-row items-center gap-2.5"}`}
         >
           <button className="flex min-w-0 items-center gap-2.5">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-fuchsia-500 to-pink-500 text-sm font-bold">
@@ -180,9 +199,7 @@ export default function SideBar({
             </span>
             <span
               style={labelStyle}
-              className={`min-w-0 whitespace-nowrap overflow-hidden transition-[width,opacity] duration-200 ${
-                collapsed ? "w-0 opacity-0" : "w-32 opacity-100"
-              }`}
+              className={`min-w-0 whitespace-nowrap overflow-hidden transition-[width,opacity] duration-200 ${collapsed ? "w-0 opacity-0" : "w-32 opacity-100"}`}
             >
               <span className="block truncate text-left text-sm font-medium">
                 BûNñY
@@ -192,16 +209,13 @@ export default function SideBar({
               </span>
             </span>
           </button>
-
           <button
             title="More"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               setMenu(menu ? null : { x: r.right, y: r.top });
             }}
-            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white ${
-              collapsed ? "" : "ml-auto"
-            }`}
+            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white ${collapsed ? "" : "ml-auto"}`}
           >
             <MoreVertical className="h-5 w-5" />
           </button>
