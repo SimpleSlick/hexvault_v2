@@ -115,3 +115,22 @@ class Settings(SQLModel, table=True):
     user_id: int = Field(primary_key=True, foreign_key="user_data.user_id")
     preferences: dict = Field(default={}, sa_column=Column(JSONB))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Payments(SQLModel, table=True):
+    __tablename__ = "payments"
+
+    payment_id: int = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user_data.user_id")
+    subscription_id: int = Field(foreign_key="subscriptions.subscription_id")
+    plan_id: int = Field(foreign_key="subs_plans.plan_id")
+    plan_provider_id: str = Field(unique=True)
+    provider_payment_id: str = Field(unique=True)
+    provider: str
+    amount_inr: int
+    status: str = Field(default="created")
+    type_method: str
+    failure_reason: str
+    raw_response: dict = Field(default={}, sa_column=Column(JSONB))
+    paid_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
