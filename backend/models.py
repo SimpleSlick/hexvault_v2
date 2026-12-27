@@ -70,8 +70,14 @@ class SubsPlan(SQLModel, table=True):
     plan_name: str
     max_collection: int
     max_palette_per_collection: int
-    max_user_palettes: int
-    price_inr: int = Field(Default=0)
+    max_user_palettes_per_collection: int
+    price_inr: int = Field(default=0)
+    max_colors_per_palette: int
+    max_saved_palettes: int
+    allowed_image_templates: list = Field(default_factory=list, sa_column=Column(JSONB))
+    allowed_design_exports: list = Field(default_factory=list, sa_column=Column(JSONB))
+    allowed_file_formats: list = Field(default_factory=list, sa_column=Column(JSONB))
+    max_user_palette_creation: int
 
 class Subscription(SQLModel, table=True):
     __tablename__ = "subscriptions"
