@@ -6,6 +6,7 @@ from passlib.context import CryptContext
 
 from database import get_session
 from models import OTPVerification, UserData
+from dependencies import create_token
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -127,7 +128,6 @@ def resend_otp(email: str, session: Session = Depends(get_session)):
     print(f"New OTP for {email} is {otp_Code}")
     return {"message": "New OTP sent", "otp_for_testing": otp_Code}
 
-
 # login
 @router.post("/login")
 def login(
@@ -207,9 +207,17 @@ def verify_login_otp(
     user.updated_at = datetime.now(timezone.utc)
     session.add(user)
     session.commit()
+    session.refresh(user)
 
     return {
-        "message": f"Login Successful for {user.user_name}"
+        "message": f"Login Successful for {user.user_name}",
+        "access_token": create_token(user),
+        "token_type": "bearer",
+        "user": {
+            "user_id": user.user_id,
+            "user_name": user.user_name,
+            "email": user.email,
+        },
     }
 
 @router.post("/logout/request-otp")
@@ -230,7 +238,7 @@ def request_logout_otp(
         .where(OTPVerification.is_used == False)
     ).all()
     for o in old:
-        o.is_used = True;
+        o.is_used = True
         session.add(o)
 
     otp_code = make_otp()
