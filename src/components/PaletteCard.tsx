@@ -160,22 +160,46 @@ export default function PaletteCard({
                 gap: 6,
               }}
             >
-              {colors.map((c, i) => (
+              {(colors.length > 10 ? colors.slice(0, 9) : colors).map(
+                (c, i) => (
+                  <div
+                    key={i}
+                    title={c}
+                    style={{
+                      width: "100%",
+                      height: 30,
+                      borderRadius: 8,
+                      background: c,
+                      border: "1px solid rgba(255,255,255,0.50)",
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255,255,255,0.35), 0 3px 8px rgba(0,0,0,0.28)",
+                      flexShrink: 0,
+                    }}
+                  />
+                ),
+              )}
+
+              {colors.length > 10 && (
                 <div
-                  key={i}
-                  title={c}
+                  title={colors.slice(9).join(", ")}
+                  className="flex items-center justify-center font-semibold text-white"
                   style={{
                     width: "100%",
                     height: 30,
                     borderRadius: 8,
-                    background: c,
+                    fontSize: 12,
+                    background: "rgba(20,20,28,0.45)",
+                    backdropFilter: "blur(20px) saturate(160%)",
+                    WebkitBackdropFilter: "blur(20px) saturate(160%)",
                     border: "1px solid rgba(255,255,255,0.50)",
                     boxShadow:
                       "inset 0 1px 0 rgba(255,255,255,0.35), 0 3px 8px rgba(0,0,0,0.28)",
-                    flexShrink: 0,
+                    textShadow: "0 1px 4px rgba(0,0,0,0.8)",
                   }}
-                />
-              ))}
+                >
+                  +{colors.length - 9}
+                </div>
+              )}
             </div>
           </div>
 
