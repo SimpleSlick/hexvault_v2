@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import PaletteCard from "../components/PaletteCard";
 import ColorCard from "../components/ColorCard";
 import AddPaletteModal, {
@@ -9,6 +9,8 @@ import PaletteContextMenu, {
 } from "../components/PaletteContextMenu";
 import AddColorModal from "../components/AddColorModal";
 import Toast, { toast } from "../components/Toast";
+import AddPaletteMenu from "../components/AddPaletteMenu";
+import { importColorsFromFile, IMPORT_ACCEPT } from "../lib/importColors";
 
 type Palette = {
   id: number;
@@ -61,6 +63,8 @@ export default function HomePage() {
     i: number;
     side: "before" | "after";
   } | null>(null);
+  const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
@@ -185,6 +189,29 @@ export default function HomePage() {
     setOverPalette(null);
   };
 
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    try {
+      const { name, colors } = await importColorsFromFile(file);
+      const p: Palette = {
+        id: Date.now(),
+        name,
+        description: "",
+        color: colors,
+        tags: [],
+        source: file.name,
+      };
+      setPalettes((prev) => [p, ...prev]);
+      setActiveId(p.id);
+      toast(`Imported ${colors.length} colors`, file.name);
+    } catch {
+      toast("Import failed", "No colors found in file");
+    }
+  };
+
   if (!active) return null;
 
   return (
@@ -199,9 +226,9 @@ export default function HomePage() {
 
       <div className="flex gap-3 overflow-x-auto pb-2">
         <button
-          onClick={() => {
-            setEditingPalette(null);
-            setShowModal(true);
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setAddMenu(addMenu ? null : { x: r.left, y: r.bottom + 8 });
           }}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes("application/x-hexvault-palette"))
@@ -385,6 +412,27 @@ export default function HomePage() {
             setShowModal(true);
           }}
           onDelete={() => deletePalette(active.id)}
+        />
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={IMPORT_ACCEPT}
+        onChange={handleImport}
+        className="hidden"
+      />
+
+      {addMenu && (
+        <AddPaletteMenu
+          x={addMenu.x}
+          y={addMenu.y}
+          onClose={() => setAddMenu(null)}
+          onManual={() => {
+            setEditingPalette(null);
+            setShowModal(true);
+          }}
+          onImport={() => fileInputRef.current?.click()}
         />
       )}
     </div>
