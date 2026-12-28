@@ -15,7 +15,7 @@ def get_user_plan(user_id: int, session: Session) -> SubsPlan:
         free = session.exec(
             select(SubsPlan)
             .where(SubsPlan.plan_name == "free")
-        )
+        ).first()
         if not free:
             raise HTTPException(status_code=500, detail="Free plan not found, seed it first")
         return free
@@ -38,21 +38,3 @@ def upgrade_error(limit_type: str, current: int, limit: int, plan_name: str):
             "message": f"Limit reached: {limit_type} {current}/{limit} on {plan_name} plan. Upgrade to continue"
         }
     )
-
-def check_colors_per_palette(user_id: int, color_count: int, session: Session):
-    plan = get_user_plan(user_id, session)
-
-    if color_count > plan.max_color_per_palette:
-        upgrade_error(
-            "max_color_per_palette",
-            color_count,
-            plan.max_color_per_palette,
-            plan.plan_name
-        )
-
-    return {
-        "allowed": True,
-        "current": color_count,
-        "limit": plan.max_color_per_palette,
-        "plan": plan.plan_name
-    }
