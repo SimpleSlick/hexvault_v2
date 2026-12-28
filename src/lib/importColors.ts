@@ -148,6 +148,82 @@ function parseXML(text: string, fallBackName: string): ImportedPalette[] {
     .filter((p) => p.color.length > 0);
 }
 
+function parseYaml(text: string, fallbackName: string): ImportedPalette[] {
+  const palettes: ImportedPalette[] = [];
+  let current: ImportedPalette | null = null as ImportedPalette | null;
+  let collecting = false;
+
+  const unquote = (s: string) => s.trim().replace(/^["']|["']$/g, "");
+  const hexesIn = (s: string) =>
+    (s.match(/#?[0-9a-fA-F]{6}\b|#?[0-9a-fA-F]{3}\b/g) ?? [])
+      .map(normalizeHex)
+      .filter(Boolean) as string[];
+
+  const start = (name: string) => {
+    current = { name: unquote(name) || fallbackName, color: [] };
+    palettes.push(current);
+    collecting = false;
+  };
+
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.replace(/\t/g, "  ");
+    const trimmed = line.trim();
+    if (!trimmed || trimmed === "---" || trimmed.startsWith("# ")) continue;
+
+    // - name: X   or   name: X   -> new palette
+    const nameMatch = trimmed.match(/^-?\s*name:\s*(.+)$/i);
+    if (nameMatch) {
+      start(nameMatch[1]);
+      continue;
+    }
+
+    // colors: ["#FFF", "#000"]  inline
+    const inline = trimmed.match(
+      /^-?\s*(?:colors?|palette|swatches):\s*\[(.*)\]$/i,
+    );
+    if (inline) {
+      if (!current) start(fallbackName);
+      current!.color.push(...hexesIn(inline[1]));
+      collecting = false;
+      continue;
+    }
+
+    // colors:   -> following "- #HEX" lines belong here
+    if (/^-?\s*(?:colors?|palette|swatches):\s*$/i.test(trimmed)) {
+      if (!current) start(fallbackName);
+      collecting = true;
+      continue;
+    }
+
+    // palettes:  wrapper, ignore
+    if (/^palettes:\s*$/i.test(trimmed)) continue;
+
+    // - "#ABB1FF"
+    const item = trimmed.match(/^-\s*["']?(#[0-9a-fA-F]{3,6})["']?$/);
+    if (item && collecting && current) {
+      const hex = normalizeHex(item[1]);
+      if (hex) current.color.push(hex);
+      continue;
+    }
+
+    // Palette 2:   map style, name is the key
+    const mapKey = line.match(/^([^\s\-][^:]*):\s*(\[.*\])?\s*$/);
+    if (
+      mapKey &&
+      !/^(name|colors?|palette|swatches|palettes)$/i.test(mapKey[1].trim())
+    ) {
+      start(mapKey[1]);
+      if (mapKey[2]) current!.color.push(...hexesIn(mapKey[2]));
+      else collecting = true; // colors listed under it
+      continue;
+    }
+  }
+
+  return palettes
+    .map((p) => ({ ...p, color: dedupe(p.color) }))
+    .filter((p) => p.color.length > 0);
+}
+
 const toHex = (r: number, g: number, b: number) =>
   "#" +
   [r, g, b]
@@ -365,6 +441,12 @@ export async function importColorsFromFile(
     palettes = [{ name, color: parseGpl(await file.text()) }];
   } else if (ext === "xml") {
     palettes = parseXML(await file.text(), name);
+    if (palettes.length === 0) {
+      const colors = parseText(await file.text());
+      if (colors.length) palettes = [{ name, color: colors }];
+    }
+  } else if (ext === "yaml") {
+    palettes = parseYaml(await file.text(), name);
     if (palettes.length === 0) {
       const colors = parseText(await file.text());
       if (colors.length) palettes = [{ name, color: colors }];
