@@ -115,6 +115,39 @@ function parseJson(text: string, fallbackName: string): ImportedPalette[] {
   }
 }
 
+function parseXML(text: string, fallBackName: string): ImportedPalette[] {
+  const body = text.replace(/<\?xml[^>]*\?>/i, "");
+  const doc = new DOMParser().parseFromString(
+    `<root>${body}</root>`,
+    "text/xml",
+  );
+
+  if (doc.querySelector("parsererror")) return [];
+
+  const paletteEls = [...doc.querySelectorAll("palette")];
+  if (paletteEls.length === 0) {
+    const color = [...doc.querySelectorAll("color, swatch")]
+      .map((el) => normalizeHex(el.getAttribute("hex") ?? el.textContent))
+      .filter(Boolean) as string[];
+    return color.length ? [{ name: fallBackName, color: dedupe(color) }] : [];
+  }
+
+  return paletteEls
+    .map((el, i) => {
+      const color = [...el.querySelectorAll("color, swatch")]
+        .map((c) => normalizeHex(c.getAttribute("hex") ?? c.textContent))
+        .filter(Boolean) as string[];
+      return {
+        name:
+          el.getAttribute("name") ??
+          el.querySelector("name")?.textContent?.trim() ??
+          `${fallBackName} ${i + 1}`,
+        color: dedupe(color),
+      };
+    })
+    .filter((p) => p.color.length > 0);
+}
+
 const toHex = (r: number, g: number, b: number) =>
   "#" +
   [r, g, b]
@@ -330,6 +363,12 @@ export async function importColorsFromFile(
     palettes = [{ name, color: parseAct(await file.arrayBuffer()) }];
   } else if (ext === "gpl") {
     palettes = [{ name, color: parseGpl(await file.text()) }];
+  } else if (ext === "xml") {
+    palettes = parseXML(await file.text(), name);
+    if (palettes.length === 0) {
+      const colors = parseText(await file.text());
+      if (colors.length) palettes = [{ name, color: colors }];
+    }
   } else {
     palettes = [{ name, color: parseText(await file.text()) }];
   }
