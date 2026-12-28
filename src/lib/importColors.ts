@@ -298,6 +298,42 @@ function parseToml(text: string, fallbackName: string): ImportedPalette[] {
     .filter((p) => p.color.length > 0);
 }
 
+function parseTxt(text: string, fallBackName: string): ImportedPalette[] {
+  const palettes: ImportedPalette[] = [];
+  let current: ImportedPalette | null = null as ImportedPalette | null;
+
+  const start = (name: string) => {
+    current = { name: name.trim() || fallBackName, color: [] };
+    palettes.push(current);
+  };
+
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line || line === "---" || line === "===") continue;
+
+    // hex line: #ABB1FF  or  ABB1FF
+    const hex = normalizeHex(line.replace(/,$/, ""));
+    if (hex) {
+      if (!current) start(fallBackName);
+      current!.color.push(hex);
+      continue;
+    }
+
+    const name =
+      line.match(/^name:\s*(.+)$/i)?.[1] ??
+      line.match(/^\[(.+)\]$/)?.[1] ??
+      line;
+
+    // reuse current if it has no colors yet (double name lines)
+    if (!current || current.color.length > 0) start(name);
+    else current.name = name.trim();
+  }
+
+  return palettes
+    .map((p) => ({ ...p, color: dedupe(p.color) }))
+    .filter((p) => p.color.length > 0);
+}
+
 const toHex = (r: number, g: number, b: number) =>
   "#" +
   [r, g, b]
@@ -527,6 +563,10 @@ export async function importColorsFromFile(
     }
   } else if (ext === "toml") {
     palettes = parseToml(await file.text(), name);
+    const colors = parseText(await file.text());
+    if (colors.length) palettes = [{ name, color: colors }];
+  } else if (ext === "txt") {
+    palettes = parseTxt(await file.text(), name);
     const colors = parseText(await file.text());
     if (colors.length) palettes = [{ name, color: colors }];
   } else {
