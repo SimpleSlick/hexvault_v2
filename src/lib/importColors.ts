@@ -1,3 +1,120 @@
+export type ImportedPalette = { name: string; color: string[] };
+
+const normalizeHex = (v: unknown): string | null => {
+  if (typeof v !== "string") return null;
+  const m = v.trim().match(/^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/);
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3)
+    h = h
+      .split("")
+      .map((c) => c + c)
+      .join("");
+  return "#" + h.toUpperCase();
+};
+
+// one schema -> one palette
+function paletteFromObject(
+  obj: any,
+  fellBackName: string,
+): ImportedPalette | null {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+
+  const raw =
+    obj.colors ?? obj.color ?? obj.palette ?? obj.swatches ?? obj.hexes;
+  if (!Array.isArray(raw)) return null;
+
+  const colors = raw
+    .map((c: any) =>
+      normalizeHex(typeof c === "string" ? c : (c?.hex ?? c?.value)),
+    )
+    .filter(Boolean) as string[];
+  if (colors.length === 0) return null;
+
+  return {
+    name: obj.name ?? obj.title ?? fellBackName,
+    color: dedupe(colors),
+  };
+}
+
+function collectPalettes(data: any, fallbackName: string): ImportedPalette[] {
+  // [ {name, colors}, {name, colors} ]  <- multiple schemas
+  if (Array.isArray(data)) {
+    // ["#FFF", "#000"] plain color array = one palette
+    if (data.every((d) => typeof d === "string")) {
+      const colors = data.map(normalizeHex).filter(Boolean) as string[];
+      return colors.length
+        ? [{ name: fallbackName, color: dedupe(colors) }]
+        : [];
+    }
+    return data
+      .map((d, i) => paletteFromObject(d, `${fallbackName} ${i + 1}`))
+      .filter(Boolean) as ImportedPalette[];
+  }
+
+  if (data && typeof data === "object") {
+    // { palettes: [ {...}, {...} ] }
+    if (Array.isArray(data.palettes))
+      return collectPalettes(data.palettes, fallbackName);
+
+    // { name, colors } single schema
+    const single = paletteFromObject(data, fallbackName);
+    if (single) return [single];
+
+    // { "Palette 1": ["#FFF"], "Palette 2": ["#000"] } map style
+    return Object.entries(data)
+      .map(([name, raw]) =>
+        Array.isArray(raw)
+          ? paletteFromObject({ name, colors: raw }, name)
+          : paletteFromObject(raw, name),
+      )
+      .filter(Boolean) as ImportedPalette[];
+  }
+
+  return [];
+}
+
+function parseJson(text: string, fallbackName: string): ImportedPalette[] {
+  try {
+    return collectPalettes(JSON.parse(text), fallbackName);
+  } catch {
+    const palettes: ImportedPalette[] = [];
+    let depth = 0,
+      start = -1,
+      inString = false,
+      escaped = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === "{") {
+        if (depth === 0) start = i;
+        depth++;
+      } else if (ch === "}") {
+        depth--;
+        if (depth === 0 && start >= 0) {
+          try {
+            palettes.push(
+              ...collectPalettes(
+                JSON.parse(text.slice(start, i + 1)),
+                fallbackName,
+              ),
+            );
+          } catch {}
+          start = -1;
+        }
+      }
+    }
+    return palettes;
+  }
+}
+
 const toHex = (r: number, g: number, b: number) =>
   "#" +
   [r, g, b]
@@ -193,17 +310,31 @@ export const IMPORT_ACCEPT =
 
 export async function importColorsFromFile(
   file: File,
-): Promise<{ name: string; colors: string[] }> {
+): Promise<ImportedPalette[]> {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   const name = file.name.replace(/\.[^.]+$/, "");
-  let colors: string[] = [];
+  let palettes: ImportedPalette[] = [];
 
-  if (ext === "aco") colors = parseAco(await file.arrayBuffer());
-  else if (ext === "ase") colors = parseAse(await file.arrayBuffer());
-  else if (ext === "act") colors = parseAct(await file.arrayBuffer());
-  else if (ext === "gpl") colors = parseGpl(await file.text());
-  else colors = parseText(await file.text());
+  if (ext === "json") {
+    palettes = parseJson(await file.text(), name);
+    // broken json, fall back to dumping hexes in one palette
+    if (palettes.length === 0) {
+      const colors = parseText(await file.text());
+      if (colors.length) palettes = [{ name, color: colors }];
+    }
+  } else if (ext === "aco") {
+    palettes = [{ name, color: parseAco(await file.arrayBuffer()) }];
+  } else if (ext === "ase") {
+    palettes = [{ name, color: parseAse(await file.arrayBuffer()) }];
+  } else if (ext === "act") {
+    palettes = [{ name, color: parseAct(await file.arrayBuffer()) }];
+  } else if (ext === "gpl") {
+    palettes = [{ name, color: parseGpl(await file.text()) }];
+  } else {
+    palettes = [{ name, color: parseText(await file.text()) }];
+  }
 
-  if (colors.length === 0) throw new Error("No colors found in file");
-  return { name, colors };
+  palettes = palettes.filter((p) => p.color.length > 0);
+  if (palettes.length === 0) throw new Error("No colors found in file");
+  return palettes;
 }
