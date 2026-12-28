@@ -224,6 +224,80 @@ function parseYaml(text: string, fallbackName: string): ImportedPalette[] {
     .filter((p) => p.color.length > 0);
 }
 
+function parseToml(text: string, fallbackName: string): ImportedPalette[] {
+  const palettes: ImportedPalette[] = [];
+  let current: ImportedPalette | null = null as ImportedPalette | null;
+  let arrayBuffer: string | null = null;
+
+  const unquote = (s: string) => s.trim().replace(/^["']|["']$/g, "");
+  const hexesIn = (s: string) =>
+    (s.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) ?? [])
+      .map(normalizeHex)
+      .filter(Boolean) as string[];
+
+  const start = (name: string) => {
+    current = { name: unquote(name) || fallbackName, color: [] };
+    palettes.push(current);
+  };
+
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    // inside multiline colors = [ ... ]
+    if (arrayBuffer !== null) {
+      arrayBuffer += line;
+      if (line.includes("]")) {
+        if (!current) start(fallbackName);
+        current!.color.push(...hexesIn(arrayBuffer));
+        arrayBuffer = null;
+      }
+      continue;
+    }
+
+    // [[palette]] / [[palettes]] -> new palette, name comes next
+    if (/^\[\[\s*(palettes?|swatches)\s*\]\]$/i.test(line)) {
+      start(fallbackName);
+      continue;
+    }
+
+    // [Palette 2] / ["Palette 2"] -> table name is palette name
+    const table = line.match(/^\[\s*["']?([^"'\]]+)["']?\s*\]$/);
+    if (table) {
+      const name = table[1].trim();
+      start(/^(palettes?|swatches)$/i.test(name) ? fallbackName : name);
+      continue;
+    }
+
+    // name = "Palette 2"
+    const nameMatch = line.match(/^name\s*=\s*["'](.+)["']$/i);
+    if (nameMatch) {
+      // reuse current if it has no colors yet, else new palette
+      if (!current || current.color.length > 0) start(nameMatch[1]);
+      else current.name = nameMatch[1];
+      continue;
+    }
+
+    // colors = ["#FFF", "#000"]  or multiline colors = [
+    const colorsMatch = line.match(
+      /^(?:colors?|palette|swatches)\s*=\s*\[(.*)$/i,
+    );
+    if (colorsMatch) {
+      if (!current) start(fallbackName);
+      if (colorsMatch[1].includes("]")) {
+        current!.color.push(...hexesIn(colorsMatch[1]));
+      } else {
+        arrayBuffer = colorsMatch[1];
+      }
+      continue;
+    }
+  }
+
+  return palettes
+    .map((p) => ({ ...p, color: dedupe(p.color) }))
+    .filter((p) => p.color.length > 0);
+}
+
 const toHex = (r: number, g: number, b: number) =>
   "#" +
   [r, g, b]
@@ -451,6 +525,10 @@ export async function importColorsFromFile(
       const colors = parseText(await file.text());
       if (colors.length) palettes = [{ name, color: colors }];
     }
+  } else if (ext === "toml") {
+    palettes = parseToml(await file.text(), name);
+    const colors = parseText(await file.text());
+    if (colors.length) palettes = [{ name, color: colors }];
   } else {
     palettes = [{ name, color: parseText(await file.text()) }];
   }
