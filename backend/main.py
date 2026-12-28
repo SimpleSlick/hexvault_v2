@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routers import auth, palette, saved, settings, collections, subscriptions, export
+from routers import auth, palette, saved, settings, collections, subscriptions, export, color_palette
 
 app = FastAPI(title="HexVault_v2")
 
@@ -20,6 +20,7 @@ app.include_router(settings.router)
 app.include_router(collections.router)
 app.include_router(subscriptions.router)
 app.include_router(export.router)
+app.include_router(color_palette.router)
 
 @app.get("/")
 def root():
