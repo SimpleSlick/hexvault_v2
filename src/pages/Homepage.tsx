@@ -195,18 +195,27 @@ export default function HomePage() {
     if (!file) return;
 
     try {
-      const { name, colors } = await importColorsFromFile(file);
-      const p: Palette = {
-        id: Date.now(),
-        name,
+      const imported = await importColorsFromFile(file);
+      const now = Date.now();
+      const newPalettes: Palette[] = imported.map((p, i) => ({
+        id: now + i, // unique per palette
+        name: p.name,
         description: "",
-        color: colors,
+        color: p.color,
         tags: [],
         source: file.name,
-      };
-      setPalettes((prev) => [p, ...prev]);
-      setActiveId(p.id);
-      toast(`Imported ${colors.length} colors`, file.name);
+      }));
+
+      setPalettes((prev) => [...newPalettes, ...prev]);
+      setActiveId(newPalettes[0].id);
+
+      const total = newPalettes.reduce((s, p) => s + p.color.length, 0);
+      toast(
+        newPalettes.length === 1
+          ? `Imported ${total} colors`
+          : `Imported ${newPalettes.length} palettes, ${total} colors`,
+        file.name,
+      );
     } catch {
       toast("Import failed", "No colors found in file");
     }
