@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import PaletteCard from "../components/PaletteCard";
 import ColorCard from "../components/ColorCard";
 import AddPaletteModal, {
@@ -67,6 +67,30 @@ export default function HomePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
+
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "c") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // ctrl + c remains copy
+
+      const t = e.target as HTMLElement;
+      if (
+        t.tagName === "INPUT" ||
+        t.tagName === "TEXTAREA" ||
+        t.isContentEditable
+      )
+        return;
+
+      // something already open? don't stack modals
+      if (showModal || showColorModal || pageMenu || addMenu) return;
+
+      e.preventDefault();
+      setShowColorModal(true);
+    };
+
+    window.addEventListener("keydown", fn);
+    return () => window.removeEventListener("keydown", fn);
+  }, [showModal, showColorModal, pageMenu, addMenu]);
 
   const updateActiveColors = (colors: string[]) => {
     setPalettes((prev) =>
