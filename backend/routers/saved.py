@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 
 from database import get_session
 from models import PaletteStorage, UserPaletteLink, UserData
+from services.palette_color_limit import check_save_palette
 
 router = APIRouter(prefix="/saved", tags=["Favorites"])
 
@@ -41,12 +42,16 @@ def save_palette(
     if existing:
         return {"message": "Already saved"}
 
+    check_save_palette(user.user_id, session)
+
     link = UserPaletteLink(
         user_id=user.user_id,
         palette_id=palette.palette_id,
         saved_at=datetime.now(timezone.utc)
     )
     session.add(link)
+    user.saved_palette_count += 1
+    session.add(user)
     session.commit()
 
     return {"message": "Palette saved"}
