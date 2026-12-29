@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { FileDown, Download, Copy, Package, Check } from "lucide-react";
 import { FORMATS, preview, download, type Format } from "../lib/export";
 import { toast } from "../components/Toast";
+import {
+  IMAGE_TEMPLATES,
+  downloadImage,
+  imagePreview,
+  type ImageTemplate,
+} from "../lib/exportImage";
 
 const PALETTES = [
   {
@@ -67,7 +73,10 @@ const violet: React.CSSProperties = {
 export default function ExportFile() {
   const [palettes, setPalettes] = useState(PALETTES);
   const [id, setId] = useState(2);
+  const [kind, setKind] = useState<"file" | "image">("file");
   const [format, setFormat] = useState<Format>("css");
+  const [template, setTemplate] = useState<ImageTemplate>("capsule");
+  const [imgPreview, setImgPreview] = useState("");
   const [fileName, setFileName] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -97,6 +106,16 @@ export default function ExportFile() {
   const named = { ...palette, name: fileName.trim() || palette.name };
   const text = preview(named, format);
   const size = text ? new Blob([text]).size : format === "act" ? 772 : 0;
+  const ext = kind === "image" ? "png" : format;
+
+  useEffect(() => {
+    if (kind !== "image") return;
+    let alive = true;
+    imagePreview(named, template).then((url) => alive && setImgPreview(url));
+    return () => {
+      alive = false;
+    };
+  }, [kind, named.name, named.color.join(","), template]);
 
   const copyCode = async () => {
     if (!text) return;
@@ -180,11 +199,11 @@ export default function ExportFile() {
               className="w-full min-w-0 rounded-lg bg-white/[0.07] px-3 py-2 text-sm outline-none placeholder:text-white/35 focus:ring-1 focus:ring-violet-400/70"
             />
             <span className="shrink-0 font-mono text-sm text-violet-300">
-              .{format}
+              .{ext}
             </span>
           </div>
           <p className="mt-1.5 text-xs text-white/40">
-            {size ? size + " bytes · " : ""}
+            {kind === "file" && size ? size + " bytes · " : ""}
             {palette.color.length} colors
           </p>
         </div>
@@ -199,9 +218,12 @@ export default function ExportFile() {
             {g.items.map(([f, use]) => (
               <button
                 key={f}
-                onClick={() => setFormat(f)}
+                onClick={() => {
+                  setFormat(f);
+                  setKind("file");
+                }}
                 className="rounded-xl px-4 py-2.5 text-left transition hover:-translate-y-0.5"
-                style={format === f ? violet : glass}
+                style={kind === "file" && format === f ? violet : glass}
               >
                 <span className="block font-mono text-sm font-semibold uppercase">
                   .{f}
@@ -215,60 +237,137 @@ export default function ExportFile() {
         </div>
       ))}
 
-      <div className="relative mt-5 rounded-2xl p-4" style={glass}>
-        {text ? (
-          <>
+      <div className="mt-5">
+        <p className="mb-2 text-xs font-medium uppercase tracking-wider text-white/40">
+          Image · PNG
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {IMAGE_TEMPLATES.map((t) => (
             <button
-              onClick={copyCode}
-              className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-white/80 transition hover:text-white"
-              style={{
-                background: "rgba(255,255,255,0.08)",
-                border: "1px solid rgba(255,255,255,0.22)",
-                backdropFilter: "blur(12px)",
+              key={t.id}
+              onClick={() => {
+                setTemplate(t.id);
+                setKind("image");
               }}
+              className="rounded-xl px-4 py-2.5 text-left transition hover:-translate-y-0.5"
+              style={kind === "image" && template === t.id ? violet : glass}
             >
-              {copied ? <Check size={13} /> : <Copy size={13} />}{" "}
-              {copied ? "Copied" : "Copy code"}
+              <span className="block text-sm font-semibold">{t.label}</span>
+              <span className="block text-white/55" style={{ fontSize: 11 }}>
+                PNG poster
+              </span>
             </button>
-            <pre
-              className="whitespace-pre-wrap break-all pr-28 font-mono text-white/85"
-              style={{ fontSize: 13 }}
-            >
-              {text}
-            </pre>
-          </>
-        ) : (
-          <p className="text-sm text-white/55">
-            Binary swatch file, opens in Photoshop / Adobe apps. No text
-            preview.
-          </p>
-        )}
+          ))}
+        </div>
       </div>
 
-      <div className="mt-4 flex gap-3">
-        <button
-          onClick={() => {
-            download(named, format);
-            toast("Exported " + named.name + "." + format);
-          }}
-          className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition hover:-translate-y-0.5"
-          style={violet}
-        >
-          <Download size={16} /> Download .{format}
-        </button>
-        <button
-          onClick={() => {
-            FORMATS.forEach((f, i) =>
-              setTimeout(() => download(named, f), i * 250),
-            );
-            toast("Exporting all 12 formats");
-          }}
-          className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-white/85 transition hover:-translate-y-0.5 hover:text-white"
-          style={glass}
-        >
-          <Package size={16} /> Download all 12
-        </button>
-      </div>
+      {kind === "file" ? (
+        <>
+          <div className="relative mt-5 rounded-2xl p-4" style={glass}>
+            {text ? (
+              <>
+                <button
+                  onClick={copyCode}
+                  className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-white/80 transition hover:text-white"
+                  style={{
+                    background: "rgba(255,255,255,0.08)",
+                    border: "1px solid rgba(255,255,255,0.22)",
+                    backdropFilter: "blur(12px)",
+                  }}
+                >
+                  {copied ? <Check size={13} /> : <Copy size={13} />}{" "}
+                  {copied ? "Copied" : "Copy code"}
+                </button>
+                <pre
+                  className="whitespace-pre-wrap break-all pr-28 font-mono text-white/85"
+                  style={{ fontSize: 13 }}
+                >
+                  {text}
+                </pre>
+              </>
+            ) : (
+              <p className="text-sm text-white/55">
+                Binary swatch file, opens in
+                【entity-Photoshop¦canonical_name=Photoshop】 /
+                【entity-Adobe¦canonical_name=Adobe】 apps. No text preview.
+              </p>
+            )}
+          </div>
+
+          <div className="mt-4 flex gap-3">
+            <button
+              onClick={() => {
+                download(named, format);
+                toast("Exported " + named.name + "." + format);
+              }}
+              className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition hover:-translate-y-0.5"
+              style={violet}
+            >
+              <Download size={16} /> Download .{format}
+            </button>
+            <button
+              onClick={() => {
+                FORMATS.forEach((f, i) =>
+                  setTimeout(() => download(named, f), i * 250),
+                );
+                toast("Exporting all 12 formats");
+              }}
+              className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-white/85 transition hover:-translate-y-0.5 hover:text-white"
+              style={glass}
+            >
+              <Package size={16} /> Download all 12
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div
+            className="mt-5 flex justify-center rounded-2xl p-4"
+            style={glass}
+          >
+            {imgPreview ? (
+              <img
+                src={imgPreview}
+                alt={template}
+                className="rounded-xl"
+                style={{
+                  maxHeight: 520,
+                  maxWidth: "100%",
+                  display: "block",
+                  boxShadow: "0 16px 40px rgba(0,0,0,0.45)",
+                }}
+              />
+            ) : (
+              <p className="text-sm text-white/55">Rendering preview…</p>
+            )}
+          </div>
+
+          <div className="mt-4 flex gap-3">
+            <button
+              onClick={() => {
+                downloadImage(named, template);
+                toast("Image exported", template);
+              }}
+              className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition hover:-translate-y-0.5"
+              style={violet}
+            >
+              <Download size={16} /> Download PNG
+            </button>
+            <button
+              onClick={() => {
+                IMAGE_TEMPLATES.forEach((t, i) =>
+                  setTimeout(() => downloadImage(named, t.id), i * 350),
+                );
+                toast("Exporting all " + IMAGE_TEMPLATES.length + " images");
+              }}
+              className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-white/85 transition hover:-translate-y-0.5 hover:text-white"
+              style={glass}
+            >
+              <Package size={16} /> Download all {IMAGE_TEMPLATES.length}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
