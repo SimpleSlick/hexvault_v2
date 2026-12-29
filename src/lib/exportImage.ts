@@ -1444,14 +1444,28 @@ function aroundGlow(
   ctx.fillRect(0, 0, w, h);
 
   // vignette
-  const vig = ctx.createRadialGradient(w / 2, h * 0.45, w * 0.2, w / 2, h * 0.45, h * 0.75);
+  const vig = ctx.createRadialGradient(
+    w / 2,
+    h * 0.45,
+    w * 0.2,
+    w / 2,
+    h * 0.45,
+    h * 0.75,
+  );
   vig.addColorStop(0, "rgba(0,0,0,0)");
   vig.addColorStop(1, darkBg ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.35)");
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, w, h);
 
   // glow
-  const glow = ctx.createRadialGradient(0, h * 0.45, w * 0.2, w / 2, h * 0.45, h * 0.75,);
+  const glow = ctx.createRadialGradient(
+    0,
+    h * 0.45,
+    w * 0.2,
+    w / 2,
+    h * 0.45,
+    h * 0.75,
+  );
   glow.addColorStop(0, accent + (allDark || allLight ? "CC" : "E6"));
   glow.addColorStop(0.45, accent + "66");
   glow.addColorStop(1, accent + "00");
@@ -1553,7 +1567,7 @@ const draw: Record<
   aroundGlow,
 };
 
-export async function downloadImage(p: Palettes, template: ImageTemplate) {
+async function renderCanvas(p: Palettes, template: ImageTemplate) {
   await Promise.all([
     document.fonts.load("700 64px 'Space Grotesk'"),
     document.fonts.load("800 52px Orbitron"),
@@ -1566,9 +1580,26 @@ export async function downloadImage(p: Palettes, template: ImageTemplate) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
+  if (!ctx) return null;
   draw[template](ctx, p, width, height);
+  return canvas;
+}
+
+export async function imagePreview(p: Palettes, template: ImageTemplate) {
+  const canvas = await renderCanvas(p, template);
+  if (!canvas) return "";
+  // shrink for preview, full res only on download
+  const scale = 420 / canvas.width;
+  const small = document.createElement("canvas");
+  small.width = 420;
+  small.height = Math.round(canvas.height * scale);
+  small.getContext("2d")!.drawImage(canvas, 0, 0, small.width, small.height);
+  return small.toDataURL("image/png");
+}
+
+export async function downloadImage(p: Palettes, template: ImageTemplate) {
+  const canvas = await renderCanvas(p, template);
+  if (!canvas) return;
   canvas.toBlob((blob) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
