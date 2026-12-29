@@ -108,11 +108,20 @@ export default function HomePage() {
           setShowModal(true);
         }, 280);
       }
+
+      if (key === "delete" || key === "backspace") {
+  if (palettes.length <= 1) {
+    toast("Can't delete the last palette");
+    return;
+  }
+  e.preventDefault();
+  deletePalette(activeId);
+}
     };
 
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
-  }, [showModal, showColorModal, pageMenu, addMenu]);
+  }, [showModal, showColorModal, pageMenu, addMenu, palettes.length]);
 
   const updateActiveColors = (colors: string[]) => {
     setPalettes((prev) =>
@@ -279,7 +288,7 @@ export default function HomePage() {
     >
       <Toast />
 
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <div className="flex gap-3 overflow-x-auto px-1 pt-2 pb-3">
         <button
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
@@ -299,40 +308,51 @@ export default function HomePage() {
           style={{
             height: 162,
             width: 64,
-            borderColor: dropPaletteId === "new" ? "#a78bfa" : undefined,
             background:
-              dropPaletteId === "new" ? "rgba(139,92,246,0.25)" : undefined,
+              dropPaletteId === "new"
+                ? "linear-gradient(160deg, rgba(167,139,250,0.30), rgba(52,52,62,0.42) 60%)"
+                : "linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(52,52,62,0.42) 55%, rgba(52,52,62,0.28) 100%)",
+            backdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+            WebkitBackdropFilter: "blur(32px) saturate(180%) brightness(1.05)",
+            border:
+              dropPaletteId === "new"
+                ? "1px dashed rgba(167,139,250,0.90)"
+                : "1px dashed rgba(255,255,255,0.28)",
             boxShadow:
               dropPaletteId === "new"
-                ? "0 0 24px rgba(139,92,246,0.6)"
-                : undefined,
+                ? "inset 0 1px 0 rgba(255,255,255,0.32), 0 0 28px rgba(139,92,246,0.60)"
+                : "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.05), 0 10px 24px rgba(0,0,0,0.35)",
           }}
-          className="flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/25 bg-[#222228] text-2xl text-white/50 transition hover:border-violet-400/70 hover:text-white"
+          className="group flex shrink-0 items-center justify-center rounded-2xl p-2 transition-all duration-300 hover:-translate-y-1"
         >
+          {/* vertical version of Add Color pill */}
           <span
-            className="flex h-9 w-9 items-center justify-center rounded-full text-lg leading-none transition group-hover:scale-110"
+            className="flex w-11 flex-col items-center gap-2 rounded-full py-4 transition duration-300 group-hover:scale-105"
             style={{
-              background: "rgba(255,255,255,0.08)",
-              backdropFilter: "blur(20px) saturate(160%)",
-              WebkitBackdropFilter: "blur(20px) saturate(160%)",
-              border: "1px solid rgba(255,255,255,0.22)",
+              background:
+                "linear-gradient(160deg, rgba(167,139,250,0.16), rgba(255,255,255,0.06) 55%)",
+              backdropFilter: "blur(20px) saturate(170%)",
+              WebkitBackdropFilter: "blur(20px) saturate(170%)",
+              border: "1px solid rgba(255,255,255,0.24)",
               boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.30), 0 8px 24px rgba(0,0,0,0.25)",
+                "inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.28), 0 0 18px rgba(139,92,246,0.18)",
             }}
           >
-            {dragIndex !== null ? "＋" : "+"}
+            <span className="text-base leading-none text-violet-200/90 transition group-hover:text-white">
+              {dragIndex !== null ? "＋" : "+"}
+            </span>
+            <kbd
+              className="rounded-md px-2 py-0.5 font-mono text-white/50"
+              style={{
+                fontSize: 10,
+                background: "rgba(255,255,255,0.08)",
+                border: "1px solid rgba(255,255,255,0.18)",
+                boxShadow: "inset 0 -1px 0 rgba(255,255,255,0.15)",
+              }}
+            >
+              P
+            </kbd>
           </span>
-          <kbd
-            className="rounded-md px-1.5 py-0.5 font-mono text-white/40"
-            style={{
-              fontSize: 10,
-              background: "rgba(255,255,255,0.08)",
-              border: "1px solid rgba(255,255,255,0.18)",
-              boxShadow: "inset 0 -1px 0 rgba(255,255,255,0.15)",
-            }}
-          >
-            P
-          </kbd>
         </button>
 
         {palettes.map((p, pi) => (

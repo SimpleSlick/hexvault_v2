@@ -58,7 +58,13 @@ export default function PaletteContextMenu({
   };
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      e.key === "Escape" && onClose();
+      if (e.key === "Delete" || e.key === "Backspace") {
+        onDelete();
+        onClose();
+      }
+    };
     const onClick = () => onClose();
     window.addEventListener("keydown", onKey);
     window.addEventListener("click", onClick);
@@ -199,7 +205,18 @@ export default function PaletteContextMenu({
         style={{ fontSize: 13 }}
       >
         <Trash2 size={15} className="shrink-0" />
-        Delete Palette
+        <span className="flex-1">Delete Palette</span>
+        <kbd
+          className="rounded-md px-1.5 py-0.5 font-mono text-red-300/70"
+          style={{
+            fontSize: 10,
+            background: "rgba(239,68,68,0.10)",
+            border: "1px solid rgba(239,68,68,0.25)",
+            boxShadow: "inset 0 -1px 0 rgba(239,68,68,0.20)",
+          }}
+        >
+          Del
+        </kbd>
       </button>
     </div>
   );
