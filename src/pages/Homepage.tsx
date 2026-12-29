@@ -65,13 +65,13 @@ export default function HomePage() {
   } | null>(null);
   const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pTimerRef = useRef<number | null>(null);
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "c") return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return; // ctrl + c remains copy
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
       const t = e.target as HTMLElement;
       if (
@@ -81,11 +81,33 @@ export default function HomePage() {
       )
         return;
 
-      // something already open? don't stack modals
       if (showModal || showColorModal || pageMenu || addMenu) return;
 
-      e.preventDefault();
-      setShowColorModal(true);
+      const key = e.key.toLowerCase();
+
+      if (key === "c") {
+        e.preventDefault();
+        setShowColorModal(true);
+      }
+
+      if (key === "p") {
+        e.preventDefault();
+
+        if (pTimerRef.current !== null) {
+          // second P within 1s -> import from file
+          window.clearTimeout(pTimerRef.current);
+          pTimerRef.current = null;
+          fileInputRef.current?.click();
+          return;
+        }
+
+        // first P -> wait, maybe second is coming
+        pTimerRef.current = window.setTimeout(() => {
+          pTimerRef.current = null;
+          setEditingPalette(null);
+          setShowModal(true);
+        }, 280);
+      }
     };
 
     window.addEventListener("keydown", fn);
@@ -287,7 +309,30 @@ export default function HomePage() {
           }}
           className="flex shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-white/25 bg-[#222228] text-2xl text-white/50 transition hover:border-violet-400/70 hover:text-white"
         >
-          {dragIndex !== null ? "＋" : "+"}
+          <span
+            className="flex h-9 w-9 items-center justify-center rounded-full text-lg leading-none transition group-hover:scale-110"
+            style={{
+              background: "rgba(255,255,255,0.08)",
+              backdropFilter: "blur(20px) saturate(160%)",
+              WebkitBackdropFilter: "blur(20px) saturate(160%)",
+              border: "1px solid rgba(255,255,255,0.22)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.30), 0 8px 24px rgba(0,0,0,0.25)",
+            }}
+          >
+            {dragIndex !== null ? "＋" : "+"}
+          </span>
+          <kbd
+            className="rounded-md px-1.5 py-0.5 font-mono text-white/40"
+            style={{
+              fontSize: 10,
+              background: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.18)",
+              boxShadow: "inset 0 -1px 0 rgba(255,255,255,0.15)",
+            }}
+          >
+            P
+          </kbd>
         </button>
 
         {palettes.map((p, pi) => (
@@ -412,6 +457,17 @@ export default function HomePage() {
             }}
           >
             <span className="text-base leading-none">+</span> Add Color
+            <kbd
+              className="rounded-md px-1.5 py-0.5 font-mono text-white/50"
+              style={{
+                fontSize: 10,
+                background: "rgba(255,255,255,0.08)",
+                border: "1px solid rgba(255,255,255,0.18)",
+                boxShadow: "inset 0 -1px 0 rgba(255,255,255,0.15)",
+              }}
+            >
+              C
+            </kbd>
           </span>
         </button>
       </div>
