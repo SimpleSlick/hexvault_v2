@@ -19,6 +19,7 @@ class UserData(SQLModel, table=True):
     deleted_at: Optional[datetime] = Field(default=None)
     last_login_at: Optional[datetime] = Field(default=None)
     is_verified: bool = Field(default=False)
+    saved_palette_count: int = Field(default=0)
 
 class PaletteStorage(SQLModel, table=True):
     __tablename__ = "palette_storage"
