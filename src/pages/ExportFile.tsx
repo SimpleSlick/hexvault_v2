@@ -8,19 +8,7 @@ import {
   imagePreview,
   type ImageTemplate,
 } from "../lib/exportImage";
-
-const PALETTES = [
-  {
-    id: 2,
-    name: "Palette 2",
-    color: ["#ABB1FF", "#3DDB1A", "#154FDF", "#3E1ADB", "#987BA1"],
-  },
-  {
-    id: 1,
-    name: "Palette 1",
-    color: ["#12121A", "#2EABCE", "#346AFF", "#761ABD", "#9DBA12", "#BD1212"],
-  },
-];
+import type { Palette } from "../App";
 
 const GROUPS: { title: string; items: [Format, string][] }[] = [
   {
@@ -70,37 +58,23 @@ const violet: React.CSSProperties = {
     "inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 32px rgba(124,58,237,0.40)",
 };
 
-export default function ExportFile() {
-  const [palettes, setPalettes] = useState(PALETTES);
-  const [id, setId] = useState(2);
+type Props = {
+  palettes: Palette[];
+  activeId: number;
+  setActiveId: React.Dispatch<React.SetStateAction<number>>;
+};
+
+export default function ExportFile({
+  palettes,
+  activeId: id,
+  setActiveId: setId,
+}: Props) {
   const [kind, setKind] = useState<"file" | "image">("file");
   const [format, setFormat] = useState<Format>("css");
   const [template, setTemplate] = useState<ImageTemplate>("capsule");
   const [imgPreview, setImgPreview] = useState("");
   const [fileName, setFileName] = useState("");
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    const apply = (p: any) => {
-      if (!p?.id || !Array.isArray(p.color)) return;
-      setPalettes((prev) =>
-        prev.some((x) => x.id === p.id)
-          ? prev.map((x) => (x.id === p.id ? p : x))
-          : [p, ...prev],
-      );
-      setId(p.id);
-      setFileName("");
-    };
-    const saved = localStorage.getItem("hexvault-export-palette");
-    if (saved) {
-      try {
-        apply(JSON.parse(saved));
-      } catch {}
-    }
-    const onDrop = (e: Event) => apply((e as CustomEvent).detail);
-    window.addEventListener("hexvault-export-palette", onDrop);
-    return () => window.removeEventListener("hexvault-export-palette", onDrop);
-  }, []);
 
   const palette = palettes.find((p) => p.id === id) ?? palettes[0];
   const named = { ...palette, name: fileName.trim() || palette.name };
@@ -125,6 +99,8 @@ export default function ExportFile() {
     toast("Code copied", "." + format);
   };
 
+  if (!palette) return null;
+
   return (
     <div className="px-6 py-6 text-white" style={{ maxWidth: 860 }}>
       <h1 className="flex items-center gap-2.5 text-2xl font-bold">
@@ -138,9 +114,9 @@ export default function ExportFile() {
         className="mt-6 flex overflow-hidden rounded-3xl"
         style={{ height: 150, ...glass, padding: 6, gap: 6 }}
       >
-        {palette.color.map((c) => (
+        {palette.color.map((c, i) => (
           <button
-            key={c}
+            key={c + i}
             title={"Copy " + c}
             onClick={async () => {
               await navigator.clipboard.writeText(c);
@@ -163,21 +139,24 @@ export default function ExportFile() {
         ))}
       </div>
 
-      <div className="mt-4 flex gap-3">
+      <div className="mt-4 flex gap-3 overflow-x-auto px-1 pt-2 pb-3">
         {palettes.map((p) => (
           <button
             key={p.id}
-            onClick={() => setId(p.id)}
-            className="rounded-2xl p-3 text-left transition hover:-translate-y-0.5"
+            onClick={() => {
+              setId(p.id);
+              setFileName("");
+            }}
+            className="shrink-0 rounded-2xl p-3 text-left transition hover:-translate-y-0.5"
             style={{
               ...glass,
               outline: id === p.id ? "2px solid rgba(167,139,250,0.9)" : "none",
             }}
           >
             <span className="flex overflow-hidden rounded-lg">
-              {p.color.map((c) => (
+              {p.color.map((c, i) => (
                 <span
-                  key={c}
+                  key={c + i}
                   style={{ background: c, width: 34, height: 34 }}
                 />
               ))}
@@ -189,7 +168,7 @@ export default function ExportFile() {
           </button>
         ))}
 
-        <div className="flex-1 rounded-2xl p-3" style={glass}>
+        <div className="min-w-52 flex-1 rounded-2xl p-3" style={glass}>
           <label className="text-xs text-white/45">File name</label>
           <div className="mt-1.5 flex items-center gap-1">
             <input
@@ -287,9 +266,8 @@ export default function ExportFile() {
               </>
             ) : (
               <p className="text-sm text-white/55">
-                Binary swatch file, opens in
-                【entity-Photoshop¦canonical_name=Photoshop】 /
-                【entity-Adobe¦canonical_name=Adobe】 apps. No text preview.
+                Binary swatch file, opens in 【entity-Photoshop¦canonical_name=Photoshop】 / 【entity-Adobe¦canonical_name=Adobe】 apps. No text
+                preview.
               </p>
             )}
           </div>

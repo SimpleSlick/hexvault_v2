@@ -4,9 +4,59 @@ import type { NavId } from "./data/mock";
 import HomePage from "./pages/Homepage";
 import ExportFile from "./pages/ExportFile";
 
+export type Palette = {
+  id: number;
+  name: string;
+  description: string;
+  color: string[];
+  tags: string[];
+  source: string;
+};
+
+const INITIAL: Palette[] = [
+  {
+    id: 2,
+    name: "Palette 2",
+    description: "",
+    color: ["#ABB1FF", "#3DDB1A", "#154FDF", "#3E1ADB", "#987BA1"],
+    tags: [],
+    source: "",
+  },
+  {
+    id: 1,
+    name: "Palette 1",
+    description: "",
+    color: ["#12121A", "#2EABCE", "#346AFF", "#761ABD", "#9DBA12", "#BD1212"],
+    tags: [],
+    source: "",
+  },
+];
+
 export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [active, setActive] = useState<NavId>("home");
+
+  const [palettes, setPalettes] = useState<Palette[]>(() => {
+    try {
+      const saved = localStorage.getItem("hexvault-palettes");
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) && parsed.length ? parsed : INITIAL;
+    } catch {
+      return INITIAL;
+    }
+  });
+  const [activeId, setActiveId] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("hexvault-active-id"));
+    return saved || 2;
+  });
+
+  useEffect(() => {
+    localStorage.setItem("hexvault-palettes", JSON.stringify(palettes));
+  }, [palettes]);
+
+  useEffect(() => {
+    localStorage.setItem("hexvault-active-id", String(activeId));
+  }, [activeId]);
 
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
@@ -84,9 +134,20 @@ export default function App() {
       />
 
       <main className="relative z-10 flex-1 overflow-y-auto">
-        {active === "home" ? <HomePage /> 
-        : active === "export" ? <ExportFile />
-        : (
+        {active === "home" ? (
+          <HomePage
+            palettes={palettes}
+            setPalettes={setPalettes}
+            activeId={activeId}
+            setActiveId={setActiveId}
+          />
+        ) : active === "export" ? (
+          <ExportFile
+            palettes={palettes}
+            activeId={activeId}
+            setActiveId={setActiveId}
+          />
+        ) : (
           <div className="flex h-full items-center justify-center text-white/40">
             {active} page - coming soon
           </div>

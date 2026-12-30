@@ -11,38 +11,21 @@ import AddColorModal from "../components/AddColorModal";
 import Toast, { toast } from "../components/Toast";
 import AddPaletteMenu from "../components/AddPaletteMenu";
 import { importColorsFromFile, IMPORT_ACCEPT } from "../lib/importColors";
+import type { Palette } from "../App";
 
-type Palette = {
-  id: number;
-  name: string;
-  description: string;
-  color: string[];
-  tags: string[];
-  source: string;
+type Props = {
+  palettes: Palette[];
+  setPalettes: React.Dispatch<React.SetStateAction<Palette[]>>;
+  activeId: number;
+  setActiveId: React.Dispatch<React.SetStateAction<number>>;
 };
 
-const INITIAL: Palette[] = [
-  {
-    id: 2,
-    name: "Palette 2",
-    description: "",
-    color: ["#ABB1FF", "#3DDB1A", "#154FDF", "#3E1ADB", "#987BA1"],
-    tags: [],
-    source: "",
-  },
-  {
-    id: 1,
-    name: "Palette 1",
-    description: "",
-    color: ["#12121A", "#2EABCE", "#346AFF", "#761ABD", "#9DBA12", "#BD1212"],
-    tags: [],
-    source: "",
-  },
-];
-
-export default function HomePage() {
-  const [palettes, setPalettes] = useState<Palette[]>(INITIAL);
-  const [activeId, setActiveId] = useState(2);
+export default function HomePage({
+  palettes,
+  setPalettes,
+  activeId,
+  setActiveId,
+}: Props) {
   const [showModal, setShowModal] = useState(false);
   const [editingPalette, setEditingPalette] = useState<Palette | null>(null);
   const [editField, setEditField] = useState<EditField>("name");
@@ -69,6 +52,15 @@ export default function HomePage() {
 
   const active = palettes.find((p) => p.id === activeId) ?? palettes[0];
 
+  const deletePalette = (id: number) => {
+    setPalettes((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      if (id === activeId && next.length > 0) setActiveId(next[0].id);
+      return next;
+    });
+    toast("Palette deleted");
+  };
+
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -94,7 +86,7 @@ export default function HomePage() {
         e.preventDefault();
 
         if (pTimerRef.current !== null) {
-          // second P within 1s -> import from file
+          // second P within 280ms -> import from file
           window.clearTimeout(pTimerRef.current);
           pTimerRef.current = null;
           fileInputRef.current?.click();
@@ -110,32 +102,23 @@ export default function HomePage() {
       }
 
       if (key === "delete" || key === "backspace") {
-  if (palettes.length <= 1) {
-    toast("Can't delete the last palette");
-    return;
-  }
-  e.preventDefault();
-  deletePalette(activeId);
-}
+        if (palettes.length <= 1) {
+          toast("Can't delete the last palette");
+          return;
+        }
+        e.preventDefault();
+        deletePalette(activeId);
+      }
     };
 
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
-  }, [showModal, showColorModal, pageMenu, addMenu, palettes.length]);
+  }, [showModal, showColorModal, pageMenu, addMenu, palettes.length, activeId]);
 
   const updateActiveColors = (colors: string[]) => {
     setPalettes((prev) =>
       prev.map((p) => (p.id === active.id ? { ...p, color: colors } : p)),
     );
-  };
-
-  const deletePalette = (id: number) => {
-    setPalettes((prev) => {
-      const next = prev.filter((p) => p.id !== id);
-      if (id === activeId && next.length > 0) setActiveId(next[0].id);
-      return next;
-    });
-    toast("Palette deleted");
   };
 
   const handleSave = (np: NewPalette) => {
