@@ -3,6 +3,7 @@ import SideBar from "./components/SideBar";
 import type { NavId } from "./data/mock";
 import HomePage from "./pages/Homepage";
 import ExportFile from "./pages/ExportFile";
+import SearchPage from "./pages/searchPage";
 
 export type Palette = {
   id: number;
@@ -144,6 +145,13 @@ export default function App() {
         ) : active === "export" ? (
           <ExportFile
             palettes={palettes}
+            activeId={activeId}
+            setActiveId={setActiveId}
+          />
+        ) : active === "search" ? (
+          <SearchPage
+            palettes={palettes}
+            setPalettes={setPalettes}
             activeId={activeId}
             setActiveId={setActiveId}
           />
