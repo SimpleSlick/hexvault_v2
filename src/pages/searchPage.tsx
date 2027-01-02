@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, Plus, Check, Sparkles, X } from "lucide-react";
 import { toast } from "../components/Toast";
 import type { Palette } from "../App";
+import PaletteDetailModal, {
+  type DetailPalette,
+} from "../components/PaletteDetailModal";
 
 const glass: React.CSSProperties = {
   background:
@@ -125,6 +128,7 @@ export default function SearchPage({
 }: Props) {
   const [query, setQuery] = useState("");
   const [mood, setMood] = useState("all");
+  const [selected, setSelected] = useState<DetailPalette | null>(null);
 
   const q = query.trim().toLowerCase().replace(/^#/, "");
 
@@ -177,6 +181,7 @@ export default function SearchPage({
     tags: string[],
     footer: React.ReactNode,
     key: string,
+    onOpen: () => void,
   ) => (
     <motion.div
       key={key}
@@ -186,7 +191,8 @@ export default function SearchPage({
       exit={{ opacity: 0, scale: 0.94 }}
       transition={{ type: "spring", stiffness: 260, damping: 26 }}
       whileHover={{ y: -6 }}
-      className="overflow-hidden rounded-3xl p-3"
+      onClick={onOpen}
+      className="cursor-pointer overflow-hidden rounded-3xl p-3"
       style={glass}
     >
       <div
@@ -197,7 +203,10 @@ export default function SearchPage({
           <button
             key={c + i}
             title={"Copy " + c}
-            onClick={() => copy(c)}
+            onClick={(e) => {
+              e.stopPropagation();
+              copy(c);
+            }}
             className="group relative flex-1 transition-all duration-500 hover:flex-[2.4]"
             style={{ background: c, borderRadius: 12 }}
           >
@@ -238,7 +247,8 @@ export default function SearchPage({
           <Sparkles className="text-violet-400" /> Search Palettes
         </h1>
         <p className="mt-1 text-sm text-white/50">
-          Search by name, mood or hex. Click any color to copy it.
+          Search by name, mood or hex. Click a palette for details, a color to
+          copy it.
         </p>
       </motion.div>
 
@@ -311,7 +321,8 @@ export default function SearchPage({
                   p.color,
                   p.tags,
                   <button
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setActiveId(p.id);
                       toast("Active palette", p.name);
                     }}
@@ -321,6 +332,21 @@ export default function SearchPage({
                     {p.id === activeId ? "Active" : "Use"}
                   </button>,
                   "mine-" + p.id,
+                  () =>
+                    setSelected({
+                      name: p.name,
+                      color: p.color,
+                      tags: p.tags,
+                      description: p.description,
+                      source: p.source || "Your vault",
+                      actionLabel:
+                        p.id === activeId ? "Active palette" : "Use palette",
+                      actionDone: p.id === activeId,
+                      onAction: () => {
+                        setActiveId(p.id);
+                        toast("Active palette", p.name);
+                      },
+                    }),
                 ),
               )}
             </AnimatePresence>
@@ -375,7 +401,10 @@ export default function SearchPage({
                 ) : (
                   <motion.button
                     whileTap={{ scale: 0.92 }}
-                    onClick={() => addToVault(c)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      addToVault(c);
+                    }}
                     className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs transition hover:-translate-y-0.5"
                     style={violet}
                   >
@@ -383,11 +412,30 @@ export default function SearchPage({
                   </motion.button>
                 ),
                 "cur-" + c.name,
+                () =>
+                  setSelected({
+                    name: c.name,
+                    color: c.color,
+                    tags: c.tags,
+                    source: "Curated",
+                    actionLabel: inVault(c) ? "In vault" : "Add to vault",
+                    actionDone: inVault(c),
+                    onAction: () => addToVault(c),
+                  }),
               ),
             )}
           </AnimatePresence>
         </motion.div>
       )}
+
+      <AnimatePresence>
+        {selected && (
+          <PaletteDetailModal
+            palette={selected}
+            onClose={() => setSelected(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
